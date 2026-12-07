@@ -39,33 +39,38 @@ const CURRENT_YEAR = new Date().getFullYear();
 
 export function SiteFooter({ navigation }: { navigation: NavigationItem[] }) {
   return (
-    <footer className="mt-12 border-t-4 border-brand bg-masthead text-white">
-      <div className="mx-auto max-w-6xl px-4 py-10">
-        <nav aria-label="Kategori" className="border-b border-white/15 pb-8">
-          <ul className="flex flex-wrap gap-x-6 gap-y-3">
-            {navigation.map((item) => (
-              <li key={item.slug}>
-                <Link
-                  href={`/${item.slug}`}
-                  className="text-sm font-bold uppercase tracking-wide hover:text-brand"
-                >
-                  {item.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+    <footer className="mt-16 border-t-2 border-brand bg-masthead text-white">
+      <div className="mx-auto max-w-6xl px-4 py-12">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-8">
+          <Link href="/" className="font-serif text-2xl font-bold tracking-tight">
+            Aktualin<span className="text-brand">.</span>
+          </Link>
+          <nav aria-label="Kategori">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+              {navigation.map((item) => (
+                <li key={item.slug}>
+                  <Link
+                    href={`/${item.slug}`}
+                    className="text-sm font-medium text-white/80 transition-colors hover:text-white"
+                  >
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
 
         <div className="grid gap-8 py-8 sm:grid-cols-2 lg:grid-cols-4">
           {FOOTER_LINKS.map((column) => (
             <div key={column.heading}>
-              <h3 className="text-sm font-bold uppercase tracking-wide text-white/60">
+              <h3 className="text-sm font-semibold text-white/55">
                 {column.heading}
               </h3>
               <ul className="mt-3 space-y-2">
                 {column.links.map((link) => (
                   <li key={link.label}>
-                    <Link href={link.href} className="text-sm text-white/90 hover:text-white hover:underline">
+                    <Link href={link.href} className="text-sm text-white/85 transition-colors hover:text-white">
                       {link.label}
                     </Link>
                   </li>
@@ -74,11 +79,11 @@ export function SiteFooter({ navigation }: { navigation: NavigationItem[] }) {
             </div>
           ))}
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-wide text-white/60">Ikuti Kami</h3>
-            <ul className="mt-3 flex flex-wrap gap-2">
+            <h3 className="text-sm font-semibold text-white/55">Ikuti Kami</h3>
+            <ul className="mt-3 space-y-2">
               {SOCIALS.map((social) => (
                 <li key={social}>
-                  <span className="inline-block border border-white/25 px-3 py-1 text-xs text-white/80">
+                  <span className="text-sm text-white/85 transition-colors hover:text-white">
                     {social}
                   </span>
                 </li>

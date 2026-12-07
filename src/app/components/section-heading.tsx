@@ -7,30 +7,26 @@ export function SectionHeading({
   title: string;
   href?: string;
 }) {
-  const inner = (
-    <span className="relative inline-flex items-center">
-      <span className="absolute -left-3 top-0 h-full w-1 bg-brand" aria-hidden />
-      {title}
-    </span>
-  );
-
   return (
-    <div className="mb-4 flex items-end justify-between border-b-2 border-ink pb-2">
-      <h2 className="headline pl-3 text-xl sm:text-2xl">
-        {href ? (
-          <Link href={href} className="hover:text-brand">
-            {inner}
-          </Link>
-        ) : (
-          inner
-        )}
-      </h2>
+    <div className="mb-5 flex items-end justify-between gap-4">
+      <div>
+        <h2 className="headline text-xl sm:text-2xl">
+          {href ? (
+            <Link href={href} className="story-link">
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </h2>
+        <span className="section-rule mt-2" aria-hidden />
+      </div>
       {href && (
         <Link
           href={href}
-          className="shrink-0 text-sm font-semibold text-brand hover:underline"
+          className="shrink-0 pb-0.5 text-sm font-semibold text-brand transition-colors hover:text-brand-dark"
         >
-          Selengkapnya
+          Semua {title}
         </Link>
       )}
     </div>

@@ -6,21 +6,20 @@ export function MostReadList({ articles }: { articles: ArticleCard[] }) {
 
   return (
     <section>
-      <div className="mb-4 border-b-2 border-ink pb-2">
-        <h2 className="headline pl-3 text-xl sm:text-2xl">
-          <span className="relative inline-flex items-center">
-            <span className="absolute -left-3 top-0 h-full w-1 bg-brand" aria-hidden />
-            Terpopuler
-          </span>
-        </h2>
+      <div className="mb-5">
+        <h2 className="headline text-xl sm:text-2xl">Terpopuler</h2>
+        <span className="section-rule mt-2" aria-hidden />
       </div>
       <ol className="flex flex-col">
         {articles.map((article, index) => (
-          <li key={article.id} className="flex items-start gap-3 border-b border-line py-3">
-            <span className="w-8 shrink-0 text-3xl font-bold leading-none text-line-strong">
+          <li
+            key={article.id}
+            className="flex items-baseline gap-3 border-b border-line py-3 last:border-0"
+          >
+            <span className="w-6 shrink-0 font-serif text-xl font-semibold leading-none text-brand">
               {index + 1}
             </span>
-            <h3 className="headline text-base">
+            <h3 className="headline text-[0.95rem] leading-snug">
               <Link href={`/artikel/${article.slug}`} className="story-link">
                 {article.title}
               </Link>

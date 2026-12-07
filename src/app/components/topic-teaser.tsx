@@ -8,7 +8,7 @@ export function TopicTeaser({ topic }: { topic: TopicSummary }) {
   return (
     <Link
       href={`/topik/${topic.slug}`}
-      className="group relative flex min-h-[260px] flex-col justify-end overflow-hidden p-5 text-white sm:min-h-[320px]"
+      className="group relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-xl p-5 text-white sm:min-h-[320px]"
       style={{ backgroundColor: topic.accentColor }}
     >
       {topic.heroImageUrl && (
@@ -28,14 +28,11 @@ export function TopicTeaser({ topic }: { topic: TopicSummary }) {
         aria-hidden
       />
       <div className="relative">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/80">Aktualin</p>
+        <p className="text-xs font-semibold tracking-wide text-white/75">Topik</p>
         <h3 className="headline mt-1 text-2xl sm:text-3xl">{topic.name}</h3>
         {topic.tagline && <p className="mt-2 text-sm text-white/90">{topic.tagline}</p>}
-        <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold underline underline-offset-4">
+        <span className="mt-4 inline-block text-sm font-semibold underline decoration-white/50 decoration-2 underline-offset-4 transition-colors group-hover:decoration-white">
           Jelajahi {topic.name}
-          <span aria-hidden className="transition-transform group-hover:translate-x-1">
-            →
-          </span>
         </span>
       </div>
     </Link>

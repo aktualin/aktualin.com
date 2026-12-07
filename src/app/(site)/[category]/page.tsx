@@ -45,18 +45,19 @@ async function CategoryContent({
 
   return (
     <>
-      <header className="border-b-2 border-ink pb-4">
+      <header className="border-b border-line-strong pb-5">
         {category.parent && (
           <Link
             href={`/${category.parent.slug}`}
-            className="text-sm font-semibold text-brand hover:underline"
+            className="text-sm font-semibold text-brand hover:text-brand-dark"
           >
             ← {category.parent.name}
           </Link>
         )}
         <h1 className="headline mt-1 text-3xl sm:text-4xl">{category.name}</h1>
+        <span className="section-rule mt-3" aria-hidden />
         {category.description && (
-          <p className="mt-2 max-w-2xl text-ink-soft">{category.description}</p>
+          <p className="article-prose mt-3 max-w-2xl text-lg text-ink-soft">{category.description}</p>
         )}
         {category.children.length > 0 && (
           <ul className="mt-4 flex flex-wrap gap-2">
@@ -64,7 +65,7 @@ async function CategoryContent({
               <li key={child.slug}>
                 <Link
                   href={`/${child.slug}`}
-                  className="inline-block border border-line-strong px-3 py-1 text-sm font-semibold hover:border-ink hover:text-brand"
+                  className="inline-block rounded-full border border-line-strong px-3 py-1 text-sm font-medium text-ink-soft transition-colors hover:border-ink hover:text-brand"
                 >
                   {child.name}
                 </Link>
@@ -96,7 +97,7 @@ async function CategoryContent({
           {page > 1 && (
             <Link
               href={`/${slug}?page=${page - 1}`}
-              className="border border-line-strong px-4 py-2 text-sm font-semibold hover:border-ink"
+              className="rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-ink"
             >
               Sebelumnya
             </Link>
@@ -107,7 +108,7 @@ async function CategoryContent({
           {page < totalPages && (
             <Link
               href={`/${slug}?page=${page + 1}`}
-              className="border border-line-strong px-4 py-2 text-sm font-semibold hover:border-ink"
+              className="rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-ink"
             >
               Berikutnya
             </Link>

@@ -8,16 +8,8 @@ import type { NavigationItem } from "@/lib/content";
 function AktualinLogo() {
   return (
     <Link href="/" aria-label="Aktualin — Beranda" className="flex items-center">
-      <span className="flex items-stretch overflow-hidden rounded-sm">
-        {"AKTUALIN".split("").map((letter, index) => (
-          <span
-            key={index}
-            className="bg-ink px-[3px] py-1 font-mono text-lg font-black leading-none text-white sm:text-xl"
-            style={{ marginRight: index === 7 ? 0 : 2 }}
-          >
-            {letter}
-          </span>
-        ))}
+      <span className="font-serif text-2xl font-bold leading-none tracking-tight text-white sm:text-[1.6rem]">
+        Aktualin<span className="text-brand">.</span>
       </span>
     </Link>
   );
@@ -52,11 +44,11 @@ function SearchForm({
         onChange={(event) => setValue(event.target.value)}
         placeholder="Cari berita, topik, atau kata kunci…"
         aria-label="Cari"
-        className="h-10 w-full border border-line-strong px-3 text-sm outline-none focus:border-ink"
+        className="h-11 w-full rounded-l-lg border border-line-strong px-4 text-sm outline-none focus:border-ink"
       />
       <button
         type="submit"
-        className="h-10 shrink-0 bg-ink px-4 text-sm font-semibold text-white hover:bg-brand"
+        className="h-11 shrink-0 rounded-r-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
       >
         Cari
       </button>
@@ -125,69 +117,81 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
       </div>
 
       {/* Primary navigation (desktop) */}
-      <nav aria-label="Kategori utama" className="hidden border-b-2 border-ink bg-surface lg:block">
-        <ul className="mx-auto flex max-w-6xl items-stretch px-4">
+      <nav aria-label="Kategori utama" className="hidden border-b border-line bg-surface lg:block">
+        <ul className="mx-auto flex max-w-6xl items-stretch gap-1 px-4">
           <li>
             <Link
               href="/"
-              className={`flex h-11 items-center border-r border-line px-4 text-sm font-bold ${
-                pathname === "/" ? "bg-ink text-white" : "hover:text-brand"
+              className={`relative flex h-12 items-center px-3 text-sm font-semibold transition-colors ${
+                pathname === "/" ? "text-brand" : "text-ink-soft hover:text-ink"
               }`}
             >
               Beranda
+              {pathname === "/" && (
+                <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />
+              )}
             </Link>
           </li>
-          {navigation.map((item) => (
-            <li
-              key={item.slug}
-              className="group relative"
-              onMouseLeave={() => {
-                const node = detailsRefs.current[item.slug];
-                if (node) node.open = false;
-              }}
-            >
-              {item.children.length > 0 ? (
-                <details ref={(node) => { detailsRefs.current[item.slug] = node; }} className="h-full">
-                  <summary
-                    className={`flex h-11 cursor-pointer list-none items-center border-r border-line px-4 text-sm font-bold ${
-                      isActive(item.slug) ? "bg-ink text-white" : "hover:text-brand"
+          {navigation.map((item) => {
+            const active = isActive(item.slug);
+            return (
+              <li
+                key={item.slug}
+                className="group relative"
+                onMouseLeave={() => {
+                  const node = detailsRefs.current[item.slug];
+                  if (node) node.open = false;
+                }}
+              >
+                {item.children.length > 0 ? (
+                  <details ref={(node) => { detailsRefs.current[item.slug] = node; }} className="h-full">
+                    <summary
+                      className={`relative flex h-12 cursor-pointer list-none items-center px-3 text-sm font-semibold transition-colors ${
+                        active ? "text-brand" : "text-ink-soft hover:text-ink"
+                      }`}
+                    >
+                      {item.name}
+                      {active && (
+                        <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />
+                      )}
+                    </summary>
+                    <ul className="absolute left-0 top-full z-50 min-w-[210px] overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg shadow-ink/5">
+                      <li>
+                        <Link
+                          href={`/${item.slug}`}
+                          className="block px-4 py-2 text-sm font-semibold hover:bg-surface-muted hover:text-brand"
+                        >
+                          Semua {item.name}
+                        </Link>
+                      </li>
+                      {item.children.map((child) => (
+                        <li key={child.slug}>
+                          <Link
+                            href={`/${child.slug}`}
+                            className="block px-4 py-2 text-sm text-ink-soft hover:bg-surface-muted hover:text-brand"
+                          >
+                            {child.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : (
+                  <Link
+                    href={`/${item.slug}`}
+                    className={`relative flex h-12 items-center px-3 text-sm font-semibold transition-colors ${
+                      active ? "text-brand" : "text-ink-soft hover:text-ink"
                     }`}
                   >
                     {item.name}
-                  </summary>
-                  <ul className="absolute left-0 top-full z-50 min-w-[200px] border border-line bg-surface shadow-lg">
-                    <li>
-                      <Link
-                        href={`/${item.slug}`}
-                        className="block px-4 py-2 text-sm font-semibold hover:bg-surface-muted hover:text-brand"
-                      >
-                        Semua {item.name}
-                      </Link>
-                    </li>
-                    {item.children.map((child) => (
-                      <li key={child.slug}>
-                        <Link
-                          href={`/${child.slug}`}
-                          className="block px-4 py-2 text-sm hover:bg-surface-muted hover:text-brand"
-                        >
-                          {child.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : (
-                <Link
-                  href={`/${item.slug}`}
-                  className={`flex h-11 items-center border-r border-line px-4 text-sm font-bold ${
-                    isActive(item.slug) ? "bg-ink text-white" : "hover:text-brand"
-                  }`}
-                >
-                  {item.name}
-                </Link>
-              )}
-            </li>
-          ))}
+                    {active && (
+                      <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />
+                    )}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </nav>
 

@@ -47,15 +47,13 @@ async function TopicContent({ params }: { params: Promise<{ slug: string }> }) {
           />
         )}
         <div className="relative mx-auto max-w-6xl">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-white/80">
-            Topik Aktualin
-          </p>
+          <p className="text-xs font-semibold tracking-wide text-white/75">Topik Aktualin</p>
           <h1 className="headline mt-3 text-4xl sm:text-5xl">{topic.name}</h1>
           {topic.tagline && (
-            <p className="mt-3 max-w-2xl text-lg text-white/90">{topic.tagline}</p>
+            <p className="article-prose mt-3 max-w-2xl text-xl text-white/90">{topic.tagline}</p>
           )}
           {topic.description && (
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-white/80">{topic.description}</p>
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-white/75">{topic.description}</p>
           )}
         </div>
       </header>

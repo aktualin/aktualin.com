@@ -56,6 +56,7 @@ export default function SearchPage({ searchParams }: PageProps<"/cari">) {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="headline text-3xl sm:text-4xl">Pencarian</h1>
+      <span className="section-rule mt-3" aria-hidden />
       <Suspense fallback={<p className="mt-6 text-ink-muted">Memuat hasil…</p>}>
         <Results searchParams={searchParams} />
       </Suspense>

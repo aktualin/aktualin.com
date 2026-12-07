@@ -62,7 +62,7 @@ function Block({ block }: { block: ArticleBlockView }) {
       if (!block.image) return null;
       return (
         <figure className="my-6">
-          <div className="relative aspect-[16/9] overflow-hidden">
+          <div className="relative aspect-[16/9] overflow-hidden rounded-lg">
             <Image
               src={block.image.url}
               alt={block.image.alt}
@@ -109,10 +109,10 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
 
       <header className="mt-4">
         {article.kicker && (
-          <p className="text-sm font-bold uppercase tracking-wide text-brand">{article.kicker}</p>
+          <p className="text-sm font-semibold text-brand">{article.kicker}</p>
         )}
         <h1 className="headline mt-2 text-3xl sm:text-4xl lg:text-[2.75rem]">{article.title}</h1>
-        <p className="mt-4 text-lg leading-8 text-ink-soft">{article.summary}</p>
+        <p className="article-prose mt-4 text-xl leading-8 text-ink-soft">{article.summary}</p>
 
         <div className="mt-5 flex flex-wrap items-center gap-3 border-y border-line py-4">
           {article.author.avatarUrl && (
@@ -139,7 +139,7 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
 
       {article.cover && (
         <figure className="mt-6">
-          <div className="relative aspect-[16/9] overflow-hidden">
+          <div className="relative aspect-[16/9] overflow-hidden rounded-xl">
             <Image
               src={article.cover.url}
               alt={article.cover.alt}
@@ -164,10 +164,10 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
         {SHARE_TARGETS.map((target, index) => (
           <li key={target}>
             <span
-              className={`inline-block px-3 py-1 text-xs font-semibold ${
+              className={`inline-block text-xs font-semibold ${
                 index === 0
                   ? "text-ink-muted"
-                  : "border border-line-strong text-ink-soft"
+                  : "rounded-full border border-line-strong px-3 py-1 text-ink-soft transition-colors hover:border-ink hover:text-ink"
               }`}
             >
               {target}
@@ -176,7 +176,7 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
         ))}
       </ul>
 
-      <div className="mt-6 max-w-[42rem]">
+      <div className="article-prose mt-6 max-w-[42rem]">
         {article.blocks.map((block) => (
           <Block key={block.id} block={block} />
         ))}
@@ -184,12 +184,12 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
 
       {article.topics.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
-          <span className="text-sm font-bold uppercase tracking-wide text-ink-muted">Topik</span>
+          <span className="text-sm font-semibold text-ink-muted">Topik terkait</span>
           {article.topics.map((topic) => (
             <Link
               key={topic.slug}
               href={`/topik/${topic.slug}`}
-              className="inline-block border border-line-strong px-3 py-1 text-sm font-semibold hover:border-ink hover:text-brand"
+              className="inline-block rounded-full border border-line-strong px-3 py-1 text-sm font-medium text-ink-soft transition-colors hover:border-ink hover:text-brand"
             >
               {topic.name}
             </Link>
@@ -206,8 +206,11 @@ async function RelatedSection({ params }: { params: Promise<{ slug: string }> })
   if (related.length === 0) return null;
 
   return (
-    <section className="mt-12 border-t-2 border-ink pt-6">
-      <h2 className="headline mb-4 text-xl">Baca Juga</h2>
+    <section className="mt-12 border-t border-line-strong pt-6">
+      <h2 className="headline mb-5 text-xl">
+        Baca Juga
+        <span className="section-rule mt-2" aria-hidden />
+      </h2>
       <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
         {related.map((article) => (
           <StoryCard key={article.id} article={article} variant="compact" />
