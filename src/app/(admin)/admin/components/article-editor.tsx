@@ -8,6 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { CheckboxField, SelectField } from "./form-fields";
 import { ArticleContent } from "@/app/components/article-content";
 import {
   previewArticleAction,
@@ -48,9 +56,6 @@ const STATUS_OPTIONS: { value: ArticleStatus; label: string }[] = [
   { value: "PUBLISHED", label: "Terbit" },
   { value: "ARCHIVED", label: "Arsip" },
 ];
-
-const nativeSelect =
-  "h-9 w-full rounded-lg border border-input bg-surface px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function slugify(value: string) {
   return value
@@ -234,19 +239,18 @@ export function ArticleEditor({
             />
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-ink-muted">Media</span>
-              <select
-                className={`${nativeSelect} max-w-xs`}
-                value={mediaHandle}
-                onChange={(event) => setMediaHandle(event.target.value)}
-                aria-label="Pilih media"
-              >
-                {options.images.length === 0 && <option value="">Belum ada media</option>}
-                {options.images.map((image) => (
-                  <option key={image.id} value={image.handle}>
-                    {image.label}
-                  </option>
-                ))}
-              </select>
+              <Select value={mediaHandle || undefined} onValueChange={setMediaHandle}>
+                <SelectTrigger className="max-w-xs" aria-label="Pilih media">
+                  <SelectValue placeholder={options.images.length ? "Pilih media" : "Belum ada media"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.images.map((image) => (
+                    <SelectItem key={image.id} value={image.handle}>
+                      {image.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 type="button"
                 size="sm"
@@ -278,63 +282,48 @@ export function ArticleEditor({
 
         <aside className="space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="status">Status</Label>
-            <select id="status" name="status" defaultValue={initial.status} className={nativeSelect}>
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            <Label>Status</Label>
+            <SelectField
+              name="status"
+              required
+              defaultValue={initial.status}
+              options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="categoryId">Kategori</Label>
-            <select
-              id="categoryId"
+            <Label>Kategori</Label>
+            <SelectField
               name="categoryId"
-              defaultValue={initial.categoryId}
               required
-              className={nativeSelect}
-            >
-              {options.categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
+              defaultValue={initial.categoryId}
+              placeholder="Pilih kategori"
+              options={options.categories.map((c) => ({ value: c.id, label: c.name }))}
+            />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="authorId">Penulis</Label>
-            <select
-              id="authorId"
+            <Label>Penulis</Label>
+            <SelectField
               name="authorId"
-              defaultValue={initial.authorId}
               required
-              className={nativeSelect}
-            >
-              {options.authors.map((author) => (
-                <option key={author.id} value={author.id}>
-                  {author.name}
-                </option>
-              ))}
-            </select>
+              defaultValue={initial.authorId}
+              placeholder="Pilih penulis"
+              options={options.authors.map((a) => ({ value: a.id, label: a.name }))}
+            />
           </div>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Topik</legend>
-            <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-line p-2">
+            <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-line p-3">
               {options.topics.map((topic) => (
-                <label key={topic.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="topicIds"
-                    value={topic.id}
-                    defaultChecked={initial.topicIds.includes(topic.id)}
-                  />
-                  {topic.name}
-                </label>
+                <CheckboxField
+                  key={topic.id}
+                  name="topicIds"
+                  value={topic.id}
+                  label={topic.name}
+                  defaultChecked={initial.topicIds.includes(topic.id)}
+                />
               ))}
             </div>
           </fieldset>
@@ -363,30 +352,22 @@ export function ArticleEditor({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="coverId">Gambar utama</Label>
-            <select id="coverId" name="coverId" defaultValue={initial.coverId} className={nativeSelect}>
-              <option value="">Tanpa gambar</option>
-              {options.images.map((image) => (
-                <option key={image.id} value={image.id}>
-                  {image.label}
-                </option>
-              ))}
-            </select>
+            <Label>Gambar utama</Label>
+            <SelectField
+              name="coverId"
+              defaultValue={initial.coverId}
+              emptyLabel="Tanpa gambar"
+              placeholder="Tanpa gambar"
+              options={options.images.map((image) => ({ value: image.id, label: image.label }))}
+            />
           </div>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Penanda</legend>
-            <div className="space-y-1.5">
-              {[
-                { name: "isBreaking", label: "Breaking", checked: initial.isBreaking },
-                { name: "isFeatured", label: "Pilihan editor", checked: initial.isFeatured },
-                { name: "isLive", label: "Live", checked: initial.isLive },
-              ].map((flag) => (
-                <label key={flag.name} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name={flag.name} defaultChecked={flag.checked} />
-                  {flag.label}
-                </label>
-              ))}
+            <div className="space-y-2.5">
+              <CheckboxField name="isBreaking" label="Breaking" defaultChecked={initial.isBreaking} />
+              <CheckboxField name="isFeatured" label="Pilihan editor" defaultChecked={initial.isFeatured} />
+              <CheckboxField name="isLive" label="Live" defaultChecked={initial.isLive} />
             </div>
           </fieldset>
 

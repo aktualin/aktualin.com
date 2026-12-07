@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ConfirmSubmit } from "../components/confirm-submit";
+import { DeleteButton } from "../components/delete-button";
 import { AdminHeader } from "../components/admin-shell";
 import { deleteTopicAction } from "./actions";
 
@@ -84,10 +84,12 @@ export default async function AdminTopicsPage() {
                   {topic.isFeatured ? <Badge>Tampil</Badge> : <span className="text-ink-muted">—</span>}
                 </TableCell>
                 <TableCell className="text-right">
-                  <form action={deleteTopicAction} className="inline">
-                    <input type="hidden" name="id" value={topic.id} />
-                    <ConfirmSubmit message={`Hapus topik "${topic.name}"?`}>Hapus</ConfirmSubmit>
-                  </form>
+                  <DeleteButton
+                    action={deleteTopicAction}
+                    id={topic.id}
+                    title={`Hapus topik "${topic.name}"?`}
+                    description="Artikel yang menandai topik ini tidak terhapus, hanya kaitannya."
+                  />
                 </TableCell>
               </TableRow>
             ))}

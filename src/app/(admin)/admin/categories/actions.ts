@@ -82,7 +82,7 @@ export async function saveCategoryAction(
   }
 
   refreshTaxonomy();
-  redirect("/admin/categories");
+  redirect("/admin/categories?saved=1");
 }
 
 export async function deleteCategoryAction(formData: FormData) {

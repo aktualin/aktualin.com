@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { CheckboxField, SelectField } from "../components/form-fields";
 import { saveUserAction, type UserFormState } from "./actions";
 
 export interface UserValues {
@@ -57,19 +58,13 @@ export function UserForm({
           <Input id="title" name="title" defaultValue={values.title} placeholder="Koresponden Politik" />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="role">Peran</Label>
-          <select
-            id="role"
+          <Label>Peran</Label>
+          <SelectField
             name="role"
+            required
             defaultValue={values.role}
-            className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm outline-none focus:border-ink"
-          >
-            {ROLES.map((role) => (
-              <option key={role.value} value={role.value}>
-                {role.label}
-              </option>
-            ))}
-          </select>
+            options={ROLES.map((role) => ({ value: role.value, label: role.label }))}
+          />
         </div>
       </div>
 
@@ -79,20 +74,14 @@ export function UserForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="avatarId">Foto</Label>
-        <select
-          id="avatarId"
+        <Label>Foto</Label>
+        <SelectField
           name="avatarId"
           defaultValue={values.avatarId ?? ""}
-          className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm outline-none focus:border-ink"
-        >
-          <option value="">— Tanpa foto —</option>
-          {images.map((image) => (
-            <option key={image.id} value={image.id}>
-              {image.label}
-            </option>
-          ))}
-        </select>
+          emptyLabel="— Tanpa foto —"
+          placeholder="— Tanpa foto —"
+          options={images.map((image) => ({ value: image.id, label: image.label }))}
+        />
       </div>
 
       <div className="space-y-2">
@@ -112,15 +101,12 @@ export function UserForm({
         </p>
       </div>
 
-      <label className="flex items-center gap-2 text-sm font-medium text-ink-soft">
-        <input
-          type="checkbox"
-          name="isActive"
-          defaultChecked={values.isActive}
-          className="size-4 rounded border-line-strong"
-        />
-        Akun aktif (boleh masuk)
-      </label>
+      <CheckboxField
+        name="isActive"
+        label="Akun aktif"
+        description="Hanya akun aktif yang bisa masuk ke panel."
+        defaultChecked={values.isActive}
+      />
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-brand">

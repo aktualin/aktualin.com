@@ -83,7 +83,7 @@ export async function saveTopicAction(
   }
 
   refreshTaxonomy();
-  redirect("/admin/topics");
+  redirect("/admin/topics?saved=1");
 }
 
 export async function deleteTopicAction(formData: FormData) {

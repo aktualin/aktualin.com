@@ -12,7 +12,7 @@ import { loadEditorOptions, toDateTimeLocal } from "@/lib/admin/editor-options";
 import { ArticleEditor } from "@/app/(admin)/admin/components/article-editor";
 import { Button } from "@/components/ui/button";
 import { deleteArticleAction } from "@/app/(admin)/admin/actions";
-import { ConfirmSubmit } from "@/app/(admin)/admin/components/confirm-submit";
+import { DeleteButton } from "@/app/(admin)/admin/components/delete-button";
 
 export default async function EditArticlePage({
   params,
@@ -91,14 +91,14 @@ export default async function EditArticlePage({
           </Button>
         )}
         {user.role === "ADMIN" ? (
-          <form action={deleteArticleAction}>
-            <input type="hidden" name="id" value={article.id} />
-            <ConfirmSubmit
-              message={`Hapus "${article.title}"? Tindakan ini tidak bisa dibatalkan.`}
-            >
-              Hapus artikel
-            </ConfirmSubmit>
-          </form>
+          <DeleteButton
+            action={deleteArticleAction}
+            id={article.id}
+            title={`Hapus "${article.title}"?`}
+            description="Tindakan ini tidak bisa dibatalkan."
+            trigger="Hapus artikel"
+            confirmLabel="Hapus artikel"
+          />
         ) : (
           <p className="text-sm text-ink-muted">
             Hanya administrator yang dapat menghapus artikel.

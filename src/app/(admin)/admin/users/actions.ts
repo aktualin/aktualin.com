@@ -111,7 +111,7 @@ export async function saveUserAction(
   }
 
   refreshArticles();
-  redirect("/admin/users");
+  redirect("/admin/users?saved=1");
 }
 
 export async function deleteUserAction(formData: FormData) {

@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ConfirmSubmit } from "../components/confirm-submit";
+import { DeleteButton } from "../components/delete-button";
 import { AdminHeader } from "../components/admin-shell";
 import { deleteCategoryAction } from "./actions";
 
@@ -98,10 +98,12 @@ export default async function AdminCategoriesPage({ searchParams }: PageProps<"/
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                  <form action={deleteCategoryAction} className="inline">
-                    <input type="hidden" name="id" value={category.id} />
-                    <ConfirmSubmit message={`Hapus kategori "${category.name}"?`}>Hapus</ConfirmSubmit>
-                  </form>
+                  <DeleteButton
+                    action={deleteCategoryAction}
+                    id={category.id}
+                    title={`Hapus kategori "${category.name}"?`}
+                    description="Kategori yang masih dipakai artikel atau punya sub-kategori tidak akan dihapus."
+                  />
                 </TableCell>
               </TableRow>
             ))}

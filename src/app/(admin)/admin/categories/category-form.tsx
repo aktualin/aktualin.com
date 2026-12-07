@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { CheckboxField, SelectField } from "../components/form-fields";
 import { saveCategoryAction, type CategoryFormState } from "./actions";
 
 export interface CategoryValues {
@@ -55,22 +56,16 @@ export function CategoryForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="parentId">Induk</Label>
-          <select
-            id="parentId"
+          <Label>Induk</Label>
+          <SelectField
             name="parentId"
             defaultValue={values.parentId ?? ""}
-            className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm outline-none focus:border-ink"
-          >
-            <option value="">— Kategori utama —</option>
-            {parents
+            emptyLabel="— Kategori utama —"
+            placeholder="— Kategori utama —"
+            options={parents
               .filter((p) => p.id !== values.id)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-          </select>
+              .map((p) => ({ value: p.id, label: p.name }))}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="order">Urutan</Label>
@@ -78,15 +73,7 @@ export function CategoryForm({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm font-medium text-ink-soft">
-        <input
-          type="checkbox"
-          name="isActive"
-          defaultChecked={values.isActive}
-          className="size-4 rounded border-line-strong"
-        />
-        Tampil di situs
-      </label>
+      <CheckboxField name="isActive" label="Tampil di situs" defaultChecked={values.isActive} />
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-brand">

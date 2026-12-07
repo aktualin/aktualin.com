@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ConfirmSubmit } from "../components/confirm-submit";
+import { DeleteButton } from "../components/delete-button";
 import { AdminHeader } from "../components/admin-shell";
 import { deleteUserAction } from "./actions";
 
@@ -99,10 +99,12 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
-                  <form action={deleteUserAction} className="inline">
-                    <input type="hidden" name="id" value={user.id} />
-                    <ConfirmSubmit message={`Hapus / nonaktifkan "${user.name}"?`}>Hapus</ConfirmSubmit>
-                  </form>
+                  <DeleteButton
+                    action={deleteUserAction}
+                    id={user.id}
+                    title={`Hapus "${user.name}"?`}
+                    description="Akun yang punya artikel akan dinonaktifkan, bukan dihapus."
+                  />
                 </TableCell>
               </TableRow>
             ))}

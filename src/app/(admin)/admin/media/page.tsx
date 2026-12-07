@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ConfirmSubmit } from "@/app/(admin)/admin/components/confirm-submit";
+import { DeleteButton } from "@/app/(admin)/admin/components/delete-button";
 import { MediaUploader } from "./media-uploader";
 import { CopyHandle } from "./copy-handle";
 import { deleteMediaAction, updateMediaAction } from "./actions";
@@ -158,18 +158,18 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
                 </div>
               </form>
 
-              <form action={deleteMediaAction} className="border-t border-line px-4 py-3">
-                <input type="hidden" name="id" value={asset.id} />
+              <div className="border-t border-line px-4 py-3">
                 {user.role === "ADMIN" ? (
-                  <ConfirmSubmit
-                    message={`Hapus aset "${asset.handle}"? Artikel yang memakainya akan kehilangan media ini.`}
-                  >
-                    Hapus
-                  </ConfirmSubmit>
+                  <DeleteButton
+                    action={deleteMediaAction}
+                    id={asset.id}
+                    title={`Hapus aset "${asset.handle}"?`}
+                    description="Artikel yang memakainya akan kehilangan media ini. Berkas di R2 tetap ada."
+                  />
                 ) : (
                   <p className="text-xs text-ink-muted">Hanya administrator yang dapat menghapus.</p>
                 )}
-              </form>
+              </div>
             </article>
           );
         })}

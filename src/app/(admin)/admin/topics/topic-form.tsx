@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { CheckboxField, SelectField } from "../components/form-fields";
 import { saveTopicAction, type TopicFormState } from "./actions";
 
 export interface TopicValues {
@@ -58,20 +59,14 @@ export function TopicForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="heroImageId">Gambar hero</Label>
-          <select
-            id="heroImageId"
+          <Label>Gambar hero</Label>
+          <SelectField
             name="heroImageId"
             defaultValue={values.heroImageId ?? ""}
-            className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm outline-none focus:border-ink"
-          >
-            <option value="">— Tanpa gambar —</option>
-            {images.map((image) => (
-              <option key={image.id} value={image.id}>
-                {image.label}
-              </option>
-            ))}
-          </select>
+            emptyLabel="— Tanpa gambar —"
+            placeholder="— Tanpa gambar —"
+            options={images.map((image) => ({ value: image.id, label: image.label }))}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="order">Urutan</Label>
@@ -99,15 +94,12 @@ export function TopicForm({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm font-medium text-ink-soft">
-        <input
-          type="checkbox"
-          name="isFeatured"
-          defaultChecked={values.isFeatured}
-          className="size-4 rounded border-line-strong"
-        />
-        Tampilkan di beranda (Topik Pilihan)
-      </label>
+      <CheckboxField
+        name="isFeatured"
+        label="Tampilkan di beranda"
+        description="Masuk ke blok Topik Pilihan di halaman utama."
+        defaultChecked={values.isFeatured}
+      />
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-brand">
