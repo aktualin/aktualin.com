@@ -7,8 +7,6 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: "images.unsplash.com" },
-      { protocol: "https", hostname: "i.pravatar.cc" },
       // Cloudflare R2 public bucket / custom domain for uploaded media.
       { protocol: "https", hostname: "content.aktualin.com" },
       { protocol: "https", hostname: "**.r2.cloudflarestorage.com" },

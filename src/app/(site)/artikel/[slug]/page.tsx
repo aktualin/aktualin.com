@@ -8,10 +8,11 @@ import {
   getMostRead,
   getPublishedSlugs,
   getRelatedArticles,
-  type ArticleBlockView,
 } from "@/lib/content";
+import { compileArticleBody } from "@/lib/markdown/render";
 import { formatDateTime, formatViews } from "@/lib/format";
 import { StoryCard } from "@/app/components/story-card";
+import { ArticleContent } from "@/app/components/article-content";
 import { MostReadList } from "@/app/components/most-read-list";
 
 export async function generateStaticParams() {
@@ -37,61 +38,14 @@ export async function generateMetadata({
   };
 }
 
-function Block({ block }: { block: ArticleBlockView }) {
-  switch (block.type) {
-    case "HEADING":
-      return <h2 className="headline mt-8 text-2xl">{block.text}</h2>;
-    case "QUOTE":
-      return (
-        <blockquote className="my-6 border-l-4 border-brand pl-5">
-          <p className="text-xl font-semibold leading-8 text-ink">{block.text}</p>
-          {block.items[0] && (
-            <cite className="mt-2 block text-sm not-italic text-ink-muted">— {block.items[0]}</cite>
-          )}
-        </blockquote>
-      );
-    case "LIST":
-      return (
-        <ul className="my-4 list-disc space-y-2 pl-6 text-lg leading-8 text-ink-soft">
-          {block.items.map((item, index) => (
-            <li key={index}>{item}</li>
-          ))}
-        </ul>
-      );
-    case "IMAGE":
-      if (!block.image) return null;
-      return (
-        <figure className="my-6">
-          <div className="relative aspect-[16/9] overflow-hidden rounded-lg">
-            <Image
-              src={block.image.url}
-              alt={block.image.alt}
-              fill
-              sizes="(min-width: 768px) 720px, 100vw"
-              className="object-cover"
-            />
-          </div>
-          {(block.image.caption || block.image.credit) && (
-            <figcaption className="mt-2 text-xs text-ink-muted">
-              {block.image.caption}
-              {block.image.credit && (
-                <span className="ml-1 font-semibold">({block.image.credit})</span>
-              )}
-            </figcaption>
-          )}
-        </figure>
-      );
-    default:
-      return <p className="my-4 text-lg leading-8 text-ink-soft">{block.text}</p>;
-  }
-}
-
 const SHARE_TARGETS = ["Bagikan", "Facebook", "X", "WhatsApp", "Salin Tautan"];
 
 async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const article = await getArticle(slug);
   if (!article) notFound();
+
+  const tree = await compileArticleBody(article.id, article.content);
 
   return (
     <article>
@@ -177,9 +131,7 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
       </ul>
 
       <div className="article-prose mt-6 max-w-[42rem]">
-        {article.blocks.map((block) => (
-          <Block key={block.id} block={block} />
-        ))}
+        <ArticleContent tree={tree} />
       </div>
 
       {article.topics.length > 0 && (

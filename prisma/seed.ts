@@ -1,6 +1,16 @@
 import "dotenv/config";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { BlockType, PrismaClient, type Prisma } from "../src/generated/prisma/client";
+import { PrismaClient } from "../src/generated/prisma/client";
+import { markdownToPlainText } from "../src/lib/markdown/plain-text";
+import {
+  AVATARS,
+  CREDITS,
+  TOPIC_HEROES,
+  imageAlt,
+  imageHandle,
+} from "./seed-images";
 
 // Sample newsroom data. Every person quoted here is fictional and the stories
 // are placeholders for layout work, not reports about real events.
@@ -8,63 +18,27 @@ import { BlockType, PrismaClient, type Prisma } from "../src/generated/prisma/cl
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
-const IMAGES = [
-  { id: "1451187580459-43490279c0fa", alt: "Jaringan cahaya kota dilihat dari luar angkasa" },
-  { id: "1470770841072-f978cf4d019e", alt: "Danau tenang dikelilingi hutan pinus" },
-  { id: "1505751172876-fa1923c5c528", alt: "Peralatan laboratorium medis" },
-  { id: "1518548419970-58e3b4079ab2", alt: "Perahu kayu di laut biru" },
-  { id: "1495020689067-958852a7765e", alt: "Meja kerja redaksi dengan koran" },
-  { id: "1504711434969-e33886168f5c", alt: "Tumpukan surat kabar harian" },
-  { id: "1611974789855-9c2a0a7236a3", alt: "Lalu lintas jalan raya pada jam sibuk" },
-  { id: "1526304640581-d334cdbbf45e", alt: "Bongkar muat kontainer di pelabuhan" },
-  { id: "1559526324-4b87b5e36e44", alt: "Deretan gedung perkantoran" },
-  { id: "1486406146926-c627a92ad1ab", alt: "Gedung bertingkat dilihat dari bawah" },
-  { id: "1543269865-cbf427effbad", alt: "Mahasiswa berdiskusi di kampus" },
-  { id: "1521737711867-e3b97375f902", alt: "Rapat tim di ruang kerja" },
-  { id: "1517935706615-2717063c2225", alt: "Stadion sepak bola pada malam hari" },
-  { id: "1541888946425-d81bb19240f5", alt: "Pelari menapaki lintasan atletik" },
-  { id: "1552674605-db6ffd4facb5", alt: "Bola basket di lapangan terbuka" },
-  { id: "1574629810360-7efbbe195018", alt: "Panel surya di bawah langit cerah" },
-  { id: "1496181133206-80ce9b88a853", alt: "Komputer jinjing di atas meja kayu" },
-  { id: "1522071820081-009f0129c71c", alt: "Tim bekerja di ruang rapat" },
-  { id: "1555949963-aa79dcee981c", alt: "Baris kode pada layar komputer" },
-  { id: "1593941707882-a5bba14938c7", alt: "Papan sirkuit elektronik" },
-  { id: "1517466787929-bc90951d0974", alt: "Panggung konser dengan tata lampu" },
-  { id: "1540575467063-178a50c2df87", alt: "Penonton menikmati pertunjukan musik" },
-  { id: "1431324155629-1a6deb1dec8d", alt: "Pekerja konstruksi di proyek bangunan" },
-  { id: "1507003211169-0a1dd7228f2d", alt: "Potret pria mengenakan kemeja" },
-  { id: "1573164713988-8665fc963095", alt: "Layar grafik pasar saham" },
-  { id: "1551288049-bebda4e38f71", alt: "Grafik analitik di layar monitor" },
-  { id: "1460925895917-afdab827c52f", alt: "Meja kerja dengan papan data" },
-  { id: "1556761175-5973dc0f32e7", alt: "Diskusi kantor di depan papan tulis" },
-  { id: "1591696205602-2f950c417cb9", alt: "Ruang kerja minimalis" },
-  { id: "1535223289827-42f1e9919769", alt: "Perahu nelayan menjelang senja" },
-  { id: "1527576539890-dfa815648363", alt: "Fasad gedung modern" },
-  { id: "1472214103451-9374bd1c798e", alt: "Hutan hijau dari ketinggian" },
-  { id: "1476514525535-07fb3b4ae5f1", alt: "Jalan pedesaan di antara pepohonan" },
-  { id: "1506905925346-21bda4d32df4", alt: "Pegunungan berkabut saat pagi" },
-  { id: "1533777857889-4be7c70b33f7", alt: "Hidangan di meja makan" },
-  { id: "1604537529428-15bcbeecfe4d", alt: "Pasar tradisional dengan aneka sayur" },
-  { id: "1501785888041-af3ef285b470", alt: "Danau di antara perbukitan" },
-  { id: "1515896769750-31548aa180ed", alt: "Jalan kota dengan pejalan kaki" },
-];
-
-const CREDITS = [
-  "Aktualin/Dok. Redaksi",
-  "Aktualin/Rangga Satria",
-  "Aktualin/Mira Hastuti",
-  "Dok. Pemerintah Daerah",
-  "Aktualin/Yusuf Ramadhan",
-];
-
-function imageUrl(index: number, width: number) {
-  const photo = IMAGES[index % IMAGES.length];
-  return `https://images.unsplash.com/photo-${photo.id}?w=${width}&q=70&auto=format&fit=crop`;
+// Written by scripts/migrate-seed-images-to-r2.ts and committed, so re-seeding
+// never re-downloads anything or touches the bucket.
+interface MediaManifestEntry {
+  handle: string;
+  kind: "IMAGE" | "VIDEO";
+  storageKey: string;
+  url: string;
+  mimeType: string;
+  byteSize: number;
+  width: number;
+  height: number;
+  alt: string;
+  caption?: string;
+  credit?: string;
+  posterUrl?: string;
+  durationMs?: number;
 }
 
-function imageAlt(index: number) {
-  return IMAGES[index % IMAGES.length].alt;
-}
+const MANIFEST = JSON.parse(
+  readFileSync(path.join(process.cwd(), "prisma", "media-manifest.json"), "utf8"),
+) as MediaManifestEntry[];
 
 const users = [
   {
@@ -141,7 +115,6 @@ const topics = [
     tagline: "Gagasan yang membentuk dekade berikutnya",
     description:
       "Laporan mendalam tentang sains, teknologi, dan gagasan yang sedang mengubah cara kita bekerja, bergerak, dan hidup bersama.",
-    heroImageUrl: imageUrl(0, 1600),
     accentColor: "#0f766e",
     isFeatured: true,
     order: 1,
@@ -152,7 +125,6 @@ const topics = [
     tagline: "Planet yang berubah, pilihan yang mendesak",
     description:
       "Liputan krisis iklim, transisi energi, dan upaya menjaga keanekaragaman hayati di Nusantara serta dunia.",
-    heroImageUrl: imageUrl(31, 1600),
     accentColor: "#15803d",
     isFeatured: true,
     order: 2,
@@ -163,7 +135,6 @@ const topics = [
     tagline: "Tubuh, pikiran, dan ilmu di baliknya",
     description:
       "Panduan berbasis bukti seputar kesehatan fisik dan mental, beserta kebijakan layanan kesehatan yang memengaruhinya.",
-    heroImageUrl: imageUrl(2, 1600),
     accentColor: "#b45309",
     isFeatured: false,
     order: 3,
@@ -174,7 +145,6 @@ const topics = [
     tagline: "Perjalanan, tempat, dan orang-orangnya",
     description:
       "Kisah perjalanan dari pelosok Nusantara hingga kota besar dunia, lengkap dengan budaya dan kulinernya.",
-    heroImageUrl: imageUrl(3, 1600),
     accentColor: "#1d4ed8",
     isFeatured: true,
     order: 4,
@@ -189,6 +159,10 @@ interface SeedArticle {
   body: string[];
   quote?: { text: string; attribution: string };
   list?: { heading: string; items: string[] };
+  // Body embeds exercise the Markdown directive paths in the renderer.
+  embed?:
+    | { type: "youtube"; id: string; title: string }
+    | { type: "video"; handle: string };
   categorySlug: string;
   authorEmail: string;
   topicSlugs: string[];
@@ -410,6 +384,11 @@ const articles: SeedArticle[] = [
     hoursAgo: 16,
     coverIndex: 31,
     galleryIndexes: [33, 1],
+    embed: {
+      type: "youtube",
+      id: "aqz-KE-bpKQ",
+      title: "Penjelasan singkat: bagaimana kekeringan panjang terbentuk",
+    },
   },
   {
     slug: "negara-kepulauan-bangun-jaringan-energi-terbarukan-bersama",
@@ -587,6 +566,7 @@ const articles: SeedArticle[] = [
     hoursAgo: 18,
     coverIndex: 7,
     galleryIndexes: [22],
+    embed: { type: "video", handle: "video-pelabuhan" },
   },
 
   {
@@ -610,6 +590,11 @@ const articles: SeedArticle[] = [
     hoursAgo: 5,
     coverIndex: 19,
     galleryIndexes: [18, 16],
+    embed: {
+      type: "youtube",
+      id: "aqz-KE-bpKQ",
+      title: "Demo model pengenal suara bahasa daerah",
+    },
   },
   {
     slug: "aturan-perlindungan-data-pribadi-masuk-tahap-penegakan",
@@ -851,19 +836,90 @@ function hoursAgo(hours: number) {
   return new Date(Date.now() - hours * 60 * 60 * 1000);
 }
 
+// Turn the structured sample body into the Markdown an editor would write:
+// paragraphs, a pull-quote, a list, and gallery images interleaved the same way
+// the old block seed did.
+function buildContent(article: SeedArticle): string {
+  const parts: string[] = [];
+
+  article.body.forEach((paragraph, index) => {
+    parts.push(paragraph);
+
+    if (index === 1 && article.galleryIndexes[0] !== undefined) {
+      parts.push(`::media{handle="${imageHandle(article.galleryIndexes[0])}"}`);
+    }
+
+    if (index === 2 && article.quote) {
+      parts.push(`> ${article.quote.text}\n>\n> — ${article.quote.attribution}`);
+    }
+
+    if (index === 2 && article.list) {
+      const items = article.list.items.map((item) => `- ${item}`).join("\n");
+      parts.push(`## ${article.list.heading}\n\n${items}`);
+    }
+  });
+
+  if (article.galleryIndexes[1] !== undefined) {
+    parts.push(`::media{handle="${imageHandle(article.galleryIndexes[1])}"}`);
+  }
+
+  if (article.embed) {
+    parts.push(
+      article.embed.type === "youtube"
+        ? `::youtube{id="${article.embed.id}" title="${article.embed.title}"}`
+        : `::media{handle="${article.embed.handle}"}`,
+    );
+  }
+
+  return parts.join("\n\n");
+}
+
 async function main() {
   console.log("Membersihkan data lama...");
-  await prisma.articleBlock.deleteMany();
-  await prisma.articleImage.deleteMany();
+  await prisma.articleMedia.deleteMany();
   await prisma.article.deleteMany();
   await prisma.topic.deleteMany();
   await prisma.category.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.mediaAsset.deleteMany();
+
+  console.log(`Menulis ${MANIFEST.length} aset media...`);
+  const mediaRecords = new Map<string, string>();
+  for (const entry of MANIFEST) {
+    const created = await prisma.mediaAsset.create({
+      data: {
+        handle: entry.handle,
+        kind: entry.kind,
+        url: entry.url,
+        storageKey: entry.storageKey,
+        mimeType: entry.mimeType,
+        byteSize: entry.byteSize,
+        alt: entry.alt,
+        caption: entry.caption ?? null,
+        credit: entry.credit ?? null,
+        width: entry.width,
+        height: entry.height,
+        posterUrl: entry.posterUrl ?? null,
+        durationMs: entry.durationMs ?? null,
+      },
+    });
+    mediaRecords.set(created.handle, created.id);
+  }
+
+  function mediaId(handle: string) {
+    const id = mediaRecords.get(handle);
+    if (!id) throw new Error(`Media handle not in manifest: ${handle}`);
+    return id;
+  }
 
   console.log("Menulis pengguna, kategori, dan topik...");
   const userRecords = new Map<string, string>();
   for (const user of users) {
-    const created = await prisma.user.create({ data: user });
+    const { avatarUrl: _avatarUrl, ...data } = user;
+    const avatar = AVATARS.find((entry) => entry.email === user.email);
+    const created = await prisma.user.create({
+      data: { ...data, avatarId: avatar ? mediaId(avatar.handle) : null },
+    });
     userRecords.set(created.email, created.id);
   }
 
@@ -882,43 +938,32 @@ async function main() {
 
   const topicRecords = new Map<string, string>();
   for (const topic of topics) {
-    const created = await prisma.topic.create({ data: topic });
+    // The hero image is not stored on the seed object; TOPIC_HEROES maps the
+    // topic slug to the photo asset that was uploaded to R2.
+    const hero = TOPIC_HEROES.find((entry) => entry.slug === topic.slug);
+    const created = await prisma.topic.create({
+      data: {
+        ...topic,
+        heroImageId: hero ? mediaId(imageHandle(hero.imageIndex)) : null,
+      },
+    });
     topicRecords.set(created.slug, created.id);
   }
 
-  console.log(`Menulis ${articles.length} artikel beserta gambar dan bloknya...`);
+  console.log(`Menulis ${articles.length} artikel beserta media dan Markdown-nya...`);
   const reviewerIds = [userRecords.get("fajar@aktualin.com")!, userRecords.get("sinta@aktualin.com")!];
 
   for (const [index, article] of articles.entries()) {
-    const images: Prisma.ArticleImageCreateWithoutArticleInput[] = [
-      {
-        url: imageUrl(article.coverIndex, 1600),
-        alt: imageAlt(article.coverIndex),
-        caption: article.summary,
-        credit: CREDITS[index % CREDITS.length],
-        width: 1600,
-        height: 900,
-        isCover: true,
-        sortOrder: 0,
-      },
-      ...article.galleryIndexes.map((galleryIndex, position) => ({
-        url: imageUrl(galleryIndex, 1200),
-        alt: imageAlt(galleryIndex),
-        caption: `${imageAlt(galleryIndex)} — dokumentasi pendukung laporan ini.`,
-        credit: CREDITS[(index + position + 1) % CREDITS.length],
-        width: 1200,
-        height: 800,
-        isCover: false,
-        sortOrder: position + 1,
-      })),
-    ];
+    const content = buildContent(article);
 
-    const created = await prisma.article.create({
+    await prisma.article.create({
       data: {
         slug: article.slug,
         title: article.title,
         kicker: article.kicker,
         summary: article.summary,
+        content,
+        contentText: markdownToPlainText(content),
         status: "PUBLISHED",
         isBreaking: article.isBreaking ?? false,
         isFeatured: article.isFeatured ?? false,
@@ -929,73 +974,21 @@ async function main() {
         categoryId: categoryRecords.get(article.categorySlug)!,
         authorId: userRecords.get(article.authorEmail)!,
         reviewerId: reviewerIds[index % reviewerIds.length],
+        coverId: mediaId(imageHandle(article.coverIndex)),
         topics: {
           connect: article.topicSlugs.map((slug) => ({ id: topicRecords.get(slug)! })),
         },
-        images: { create: images },
+        media: {
+          create: article.galleryIndexes.map((galleryIndex, position) => ({
+            role: "GALLERY" as const,
+            sortOrder: position + 1,
+            caption: `${imageAlt(galleryIndex)} — dokumentasi pendukung laporan ini.`,
+            credit: CREDITS[(index + position + 1) % CREDITS.length],
+            mediaId: mediaId(imageHandle(galleryIndex)),
+          })),
+        },
       },
-      include: { images: { orderBy: { sortOrder: "asc" } } },
     });
-
-    const gallery = created.images.filter((image) => !image.isCover);
-    const blocks: Prisma.ArticleBlockCreateManyInput[] = [];
-    let sortOrder = 0;
-
-    article.body.forEach((paragraph, paragraphIndex) => {
-      blocks.push({
-        articleId: created.id,
-        type: BlockType.PARAGRAPH,
-        text: paragraph,
-        sortOrder: sortOrder++,
-      });
-
-      // Drop the first gallery image after the second paragraph, and the quote
-      // or list after the third, so bodies read like a real article.
-      if (paragraphIndex === 1 && gallery[0]) {
-        blocks.push({
-          articleId: created.id,
-          type: BlockType.IMAGE,
-          imageId: gallery[0].id,
-          sortOrder: sortOrder++,
-        });
-      }
-
-      if (paragraphIndex === 2 && article.quote) {
-        blocks.push({
-          articleId: created.id,
-          type: BlockType.QUOTE,
-          text: article.quote.text,
-          items: [article.quote.attribution],
-          sortOrder: sortOrder++,
-        });
-      }
-
-      if (paragraphIndex === 2 && article.list) {
-        blocks.push({
-          articleId: created.id,
-          type: BlockType.HEADING,
-          text: article.list.heading,
-          sortOrder: sortOrder++,
-        });
-        blocks.push({
-          articleId: created.id,
-          type: BlockType.LIST,
-          items: article.list.items,
-          sortOrder: sortOrder++,
-        });
-      }
-    });
-
-    if (gallery[1]) {
-      blocks.push({
-        articleId: created.id,
-        type: BlockType.IMAGE,
-        imageId: gallery[1].id,
-        sortOrder: sortOrder++,
-      });
-    }
-
-    await prisma.articleBlock.createMany({ data: blocks });
   }
 
   const counts = {
@@ -1003,8 +996,8 @@ async function main() {
     kategori: await prisma.category.count(),
     topik: await prisma.topic.count(),
     artikel: await prisma.article.count(),
-    gambar: await prisma.articleImage.count(),
-    blok: await prisma.articleBlock.count(),
+    media: await prisma.mediaAsset.count(),
+    galeri: await prisma.articleMedia.count(),
   };
   console.log("Seed selesai:", counts);
 }

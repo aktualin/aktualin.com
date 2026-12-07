@@ -482,5 +482,20 @@
     "width": 160,
     "height": 160,
     "alt": "Sinta Melati"
+  },
+  {
+    "handle": "video-pelabuhan",
+    "kind": "VIDEO",
+    "storageKey": "video/2026/12/video-pelabuhan-02a6fe4a.mp4",
+    "url": "https://content.aktualin.com/video/2026/12/video-pelabuhan-02a6fe4a.mp4",
+    "mimeType": "video/mp4",
+    "byteSize": 448323,
+    "width": 960,
+    "height": 540,
+    "alt": "Rekaman udara aktivitas bongkar muat kontainer di pelabuhan",
+    "caption": "Rekaman pendukung laporan ini.",
+    "credit": "Aktualin/Dok. Redaksi",
+    "posterUrl": "https://content.aktualin.com/image/2026/12/foto-bongkar-muat-kontainer-di-74f02deb.webp",
+    "durationMs": 4800
   }
 ]

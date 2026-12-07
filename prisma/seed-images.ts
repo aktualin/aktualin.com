@@ -122,6 +122,34 @@ export const TOPIC_HEROES: SeedTopicHero[] = [
   { slug: "jelajah", imageIndex: 3, handle: "topik-jelajah" },
 ];
 
+// One short clip so the seed exercises the video path in the Markdown renderer.
+// Committed under prisma/media/ so the upload script never needs ffmpeg.
+export interface SeedVideo {
+  handle: string;
+  file: string;
+  posterImageIndex: number;
+  alt: string;
+  caption: string;
+  credit: string;
+  durationMs: number;
+  width: number;
+  height: number;
+}
+
+export const VIDEOS: SeedVideo[] = [
+  {
+    handle: "video-pelabuhan",
+    file: "video-pelabuhan.mp4",
+    posterImageIndex: 7,
+    alt: "Rekaman udara aktivitas bongkar muat kontainer di pelabuhan",
+    caption: "Rekaman pendukung laporan ini.",
+    credit: "Aktualin/Dok. Redaksi",
+    durationMs: 4800,
+    width: 960,
+    height: 540,
+  },
+];
+
 export function avatarFor(email: string) {
   return AVATARS.find((avatar) => avatar.email === email) ?? null;
 }

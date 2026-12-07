@@ -1,6 +1,6 @@
 // Aktualin content schema.
 // Everything the newsroom publishes lives here — categories, topics, articles,
-// images and people. Only the page layout stays in code.
+// media and people. Only the page layout stays in code.
 
 generator client {
   provider = "prisma-client"
@@ -26,12 +26,17 @@ enum ArticleStatus {
   ARCHIVED
 }
 
-enum BlockType {
-  PARAGRAPH
-  HEADING
-  QUOTE
-  LIST
+enum MediaKind {
   IMAGE
+  VIDEO
+}
+
+// How an article uses a shared asset.
+enum MediaRole {
+  COVER
+  GALLERY
+  // Referenced from the article's Markdown body via ::media{handle="…"}.
+  INLINE
 }
 
 model User {
@@ -41,15 +46,17 @@ model User {
   // Byline title shown to readers, e.g. "Koresponden Politik".
   title        String?
   bio          String?
-  avatarUrl    String?
+  avatarId     String?
   role         UserRole  @default(WRITER)
   passwordHash String?
   isActive     Boolean   @default(true)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  articles         Article[] @relation("ArticleAuthor")
-  reviewedArticles Article[] @relation("ArticleReviewer")
+  articles         Article[]    @relation("ArticleAuthor")
+  reviewedArticles Article[]    @relation("ArticleReviewer")
+  avatar           MediaAsset?  @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
+  uploads          MediaAsset[] @relation("MediaUploader")
 
   @@index([role])
 }
@@ -78,19 +85,20 @@ model Category {
 // Cross-category editorial collection with its own index page, and doubles as
 // the "related topics" tag on an article.
 model Topic {
-  id           String   @id @default(cuid())
-  slug         String   @unique
-  name         String
-  tagline      String?
-  description  String?
-  heroImageUrl String?
-  accentColor  String   @default("#0f172a")
-  isFeatured   Boolean  @default(false)
-  order        Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  tagline     String?
+  description String?
+  heroImageId String?
+  accentColor String   @default("#0f172a")
+  isFeatured  Boolean  @default(false)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  articles Article[] @relation("ArticleTopics")
+  heroImage MediaAsset? @relation("TopicHero", fields: [heroImageId], references: [id], onDelete: SetNull)
+  articles  Article[]   @relation("ArticleTopics")
 
   @@index([order])
 }
@@ -102,6 +110,11 @@ model Article {
   // Short label above the headline, BBC-style.
   kicker      String?
   summary     String
+  // Body as Markdown (CommonMark + GFM + the ::youtube / ::media directives).
+  content     String        @default("")
+  // Plain text derived from `content` on every write, so search never matches
+  // Markdown syntax, directive attributes or URLs.
+  contentText String        @default("")
   status      ArticleStatus @default(DRAFT)
   isBreaking  Boolean       @default(false)
   isFeatured  Boolean       @default(false)
@@ -115,54 +128,68 @@ model Article {
   categoryId String
   authorId   String
   reviewerId String?
+  coverId    String?
 
-  category Category       @relation(fields: [categoryId], references: [id])
-  author   User           @relation("ArticleAuthor", fields: [authorId], references: [id])
-  reviewer User?          @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-  images   ArticleImage[]
-  blocks   ArticleBlock[]
-  topics   Topic[]        @relation("ArticleTopics")
+  category Category    @relation(fields: [categoryId], references: [id])
+  author   User        @relation("ArticleAuthor", fields: [authorId], references: [id])
+  reviewer User?       @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  cover    MediaAsset? @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
+  media    ArticleMedia[]
+  topics   Topic[]     @relation("ArticleTopics")
 
   @@index([status, publishedAt])
   @@index([categoryId, publishedAt])
   @@index([authorId])
 }
 
-// An article can carry many images: one cover plus a gallery.
-model ArticleImage {
-  id        String  @id @default(cuid())
-  articleId String
-  url       String
-  // Object key in Cloudflare R2, kept so the admin panel can replace or delete
-  // the stored file later.
-  storageKey String?
-  alt       String
-  caption   String?
-  credit    String?
-  width     Int?
-  height    Int?
-  isCover   Boolean @default(false)
-  sortOrder Int     @default(0)
+// One asset library for the whole newsroom. An asset is uploaded once and can
+// be a cover, a gallery item, an inline body image, a topic hero or an avatar.
+model MediaAsset {
+  id         String    @id @default(cuid())
+  kind       MediaKind @default(IMAGE)
+  // Public URL = CLOUDFLARE_S3_CUSTOM_DOMAIN + "/" + storageKey, denormalised
+  // so reads never need the bucket configuration.
+  url        String
+  storageKey String    @unique
+  mimeType   String
+  byteSize   Int
+  alt        String    @default("")
+  caption    String?
+  credit     String?
+  width      Int?
+  height     Int?
+  // VIDEO only: poster frame and duration for the <video> element.
+  posterUrl  String?
+  durationMs Int?
+  // Short, stable, human-typed handle used inside Markdown:
+  // ::media{handle="pelabuhan-kontainer"}
+  handle     String    @unique
 
-  article Article        @relation(fields: [articleId], references: [id], onDelete: Cascade)
-  blocks  ArticleBlock[]
+  uploadedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  @@index([articleId, sortOrder])
+  uploadedBy  User?          @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  articleMedia ArticleMedia[]
+  coverOf      Article[]      @relation("ArticleCover")
+  topicHeroOf  Topic[]        @relation("TopicHero")
+  avatarOf     User[]         @relation("UserAvatar")
+
+  @@index([kind, createdAt])
 }
 
-// Article body as an ordered list of blocks, so the editor can mix text with
-// images from the gallery.
-model ArticleBlock {
-  id        String    @id @default(cuid())
+model ArticleMedia {
   articleId String
-  type      BlockType @default(PARAGRAPH)
-  text      String?
-  items     String[]  @default([])
-  imageId   String?
+  mediaId   String
+  role      MediaRole @default(GALLERY)
   sortOrder Int       @default(0)
+  // Per-article overrides; the asset's own values apply when these are null.
+  caption   String?
+  credit    String?
 
-  article Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
-  image   ArticleImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  article Article    @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  media   MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
-  @@index([articleId, sortOrder])
+  @@id([articleId, mediaId, role])
+  @@index([articleId, role, sortOrder])
 }

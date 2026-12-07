@@ -10,12 +10,13 @@
  * uploads nothing: object keys are content-addressed and HEAD-checked first.
  */
 import "dotenv/config";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import {
   AVATARS,
   IMAGES,
+  VIDEOS,
   avatarUrl,
   imageAlt,
   imageHandle,
@@ -39,6 +40,10 @@ interface ManifestEntry {
   width: number;
   height: number;
   alt: string;
+  caption?: string;
+  credit?: string;
+  posterUrl?: string;
+  durationMs?: number;
 }
 
 const MANIFEST_PATH = path.join(process.cwd(), "prisma", "media-manifest.json");
@@ -130,6 +135,44 @@ async function main() {
         maxWidth: 320,
       }),
     );
+  }
+
+  for (const video of VIDEOS) {
+    const body = await readFile(path.join(process.cwd(), "prisma", "media", video.file));
+    const hash = contentHash(body);
+    const storageKey = buildStorageKey({
+      kind: "video",
+      basename: video.handle,
+      hash,
+      ext: "mp4",
+    });
+    const poster = entries.find((entry) => entry.handle === imageHandle(video.posterImageIndex));
+    if (!poster) throw new Error(`missing poster image for ${video.handle}`);
+
+    const existing = dryRun ? null : await headObject(storageKey);
+    if (!existing && !dryRun) {
+      await putObject({ key: storageKey, body, contentType: "video/mp4" });
+    }
+
+    console.log(
+      `${dryRun ? "[dry-run] " : existing ? "[exists]  " : "[upload]  "}${storageKey} (${(body.byteLength / 1024).toFixed(0)} kB)`,
+    );
+
+    entries.push({
+      handle: video.handle,
+      kind: "VIDEO",
+      storageKey,
+      url: publicUrl(storageKey),
+      mimeType: "video/mp4",
+      byteSize: body.byteLength,
+      width: video.width,
+      height: video.height,
+      alt: video.alt,
+      caption: video.caption,
+      credit: video.credit,
+      posterUrl: poster.url,
+      durationMs: video.durationMs,
+    });
   }
 
   if (dryRun) {

@@ -24,16 +24,9 @@ export interface ArticleCard {
   cover: { url: string; alt: string } | null;
 }
 
-export interface ArticleBlockView {
-  id: string;
-  type: "PARAGRAPH" | "HEADING" | "QUOTE" | "LIST" | "IMAGE";
-  text: string | null;
-  items: string[];
-  image: { url: string; alt: string; caption: string | null; credit: string | null } | null;
-}
-
 export interface ArticleDetail extends ArticleCard {
-  blocks: ArticleBlockView[];
+  // Markdown body. Rendered by <ArticleContent> through the Markdown pipeline.
+  content: string;
   gallery: { id: string; url: string; alt: string; caption: string | null; credit: string | null }[];
   topics: { slug: string; name: string }[];
   author: { name: string; title: string | null; bio: string | null; avatarUrl: string | null };
@@ -79,11 +72,7 @@ const cardSelect = {
   publishedAt: true,
   category: { select: { slug: true, name: true } },
   author: { select: { name: true, title: true } },
-  images: {
-    where: { isCover: true },
-    take: 1,
-    select: { url: true, alt: true },
-  },
+  cover: { select: { url: true, alt: true } },
 } as const;
 
 type CardRow = {
@@ -99,7 +88,7 @@ type CardRow = {
   publishedAt: Date | null;
   category: { slug: string; name: string };
   author: { name: string; title: string | null };
-  images: { url: string; alt: string }[];
+  cover: { url: string; alt: string } | null;
 };
 
 function toCard(row: CardRow, now: number): ArticleCard {
@@ -118,7 +107,7 @@ function toCard(row: CardRow, now: number): ArticleCard {
     publishedLabel: formatRelative(publishedAt, now),
     category: row.category,
     author: row.author,
-    cover: row.images[0] ?? null,
+    cover: row.cover,
   };
 }
 
@@ -158,7 +147,7 @@ export async function getFeaturedTopics(limit = 3): Promise<TopicSummary[]> {
   "use cache";
   cacheLife("hours");
 
-  return prisma.topic.findMany({
+  const rows = await prisma.topic.findMany({
     where: { isFeatured: true },
     orderBy: { order: "asc" },
     take: limit,
@@ -167,27 +156,37 @@ export async function getFeaturedTopics(limit = 3): Promise<TopicSummary[]> {
       name: true,
       tagline: true,
       description: true,
-      heroImageUrl: true,
       accentColor: true,
+      heroImage: { select: { url: true } },
     },
   });
+
+  return rows.map(({ heroImage, ...topic }) => ({
+    ...topic,
+    heroImageUrl: heroImage?.url ?? null,
+  }));
 }
 
 export async function getAllTopics(): Promise<TopicSummary[]> {
   "use cache";
   cacheLife("hours");
 
-  return prisma.topic.findMany({
+  const rows = await prisma.topic.findMany({
     orderBy: { order: "asc" },
     select: {
       slug: true,
       name: true,
       tagline: true,
       description: true,
-      heroImageUrl: true,
       accentColor: true,
+      heroImage: { select: { url: true } },
     },
   });
+
+  return rows.map(({ heroImage, ...topic }) => ({
+    ...topic,
+    heroImageUrl: heroImage?.url ?? null,
+  }));
 }
 
 export async function getBreakingArticles(limit = 3): Promise<ArticleCard[]> {
@@ -370,27 +369,24 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
     where: { slug, ...publishedWhere() },
     select: {
       ...cardSelect,
-      author: { select: { name: true, title: true, bio: true, avatarUrl: true } },
-      topics: { orderBy: { order: "asc" }, select: { slug: true, name: true } },
-      images: {
-        orderBy: { sortOrder: "asc" },
+      content: true,
+      cover: { select: { url: true, alt: true, caption: true, credit: true } },
+      author: {
         select: {
-          id: true,
-          url: true,
-          alt: true,
-          caption: true,
-          credit: true,
-          isCover: true,
+          name: true,
+          title: true,
+          bio: true,
+          avatar: { select: { url: true } },
         },
       },
-      blocks: {
+      topics: { orderBy: { order: "asc" }, select: { slug: true, name: true } },
+      media: {
+        where: { role: "GALLERY" },
         orderBy: { sortOrder: "asc" },
         select: {
-          id: true,
-          type: true,
-          text: true,
-          items: true,
-          image: { select: { url: true, alt: true, caption: true, credit: true } },
+          caption: true,
+          credit: true,
+          media: { select: { id: true, url: true, alt: true, caption: true, credit: true } },
         },
       },
     },
@@ -398,25 +394,28 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
 
   if (!row) return null;
 
-  const cover = row.images.find((image) => image.isCover) ?? null;
-  const card = toCard({ ...row, images: cover ? [{ url: cover.url, alt: cover.alt }] : [] }, Date.now());
+  const { content, media, ...rest } = row;
+  const card = toCard(rest, Date.now());
 
   return {
     ...card,
-    author: row.author,
-    coverCaption: cover?.caption ?? null,
-    coverCredit: cover?.credit ?? null,
-    gallery: row.images
-      .filter((image) => !image.isCover)
-      .map(({ id, url, alt, caption, credit }) => ({ id, url, alt, caption, credit })),
-    topics: row.topics,
-    blocks: row.blocks.map((block) => ({
-      id: block.id,
-      type: block.type,
-      text: block.text,
-      items: block.items,
-      image: block.image,
+    content,
+    author: {
+      name: row.author.name,
+      title: row.author.title,
+      bio: row.author.bio,
+      avatarUrl: row.author.avatar?.url ?? null,
+    },
+    coverCaption: row.cover?.caption ?? null,
+    coverCredit: row.cover?.credit ?? null,
+    gallery: media.map(({ caption, credit, media: asset }) => ({
+      id: asset.id,
+      url: asset.url,
+      alt: asset.alt,
+      caption: caption ?? asset.caption,
+      credit: credit ?? asset.credit,
     })),
+    topics: row.topics,
   };
 }
 
@@ -450,21 +449,25 @@ export async function getRelatedArticles(slug: string, limit = 4): Promise<Artic
   return rows.map((row) => toCard(row, now));
 }
 
-export async function getTopic(slug: string) {
+export async function getTopic(slug: string): Promise<TopicSummary | null> {
   "use cache";
   cacheLife("hours");
 
-  return prisma.topic.findUnique({
+  const row = await prisma.topic.findUnique({
     where: { slug },
     select: {
       slug: true,
       name: true,
       tagline: true,
       description: true,
-      heroImageUrl: true,
       accentColor: true,
+      heroImage: { select: { url: true } },
     },
   });
+
+  if (!row) return null;
+  const { heroImage, ...topic } = row;
+  return { ...topic, heroImageUrl: heroImage?.url ?? null };
 }
 
 export async function getArticlesByTopic(slug: string, limit = 12): Promise<ArticleCard[]> {
@@ -496,7 +499,7 @@ export async function searchArticles(query: string, limit = 20): Promise<Article
         { title: { contains: term, mode: "insensitive" } },
         { summary: { contains: term, mode: "insensitive" } },
         { kicker: { contains: term, mode: "insensitive" } },
-        { blocks: { some: { text: { contains: term, mode: "insensitive" } } } },
+        { contentText: { contains: term, mode: "insensitive" } },
         { topics: { some: { name: { contains: term, mode: "insensitive" } } } },
       ],
     },
