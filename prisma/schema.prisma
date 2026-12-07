@@ -57,6 +57,9 @@ model User {
   avatarId     String?
   role         UserRole  @default(WRITER)
   passwordHash String?
+  // Bumped on password change / forced logout; embedded in the JWT and
+  // compared on every admin request, so old tokens die immediately.
+  sessionVersion Int      @default(0)
   isActive     Boolean   @default(true)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
