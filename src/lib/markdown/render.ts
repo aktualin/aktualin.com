@@ -7,6 +7,7 @@ import remarkDirective from "remark-directive";
 import remarkRehype from "remark-rehype";
 import rehypeSanitize from "rehype-sanitize";
 import { prisma } from "@/lib/prisma";
+import { tags } from "@/lib/revalidate";
 import { articleSchema } from "./schema";
 import { remarkAktualin } from "./remark-aktualin";
 import { scanMediaHandles, type MarkdownMedia } from "./media";
@@ -19,7 +20,7 @@ import { scanMediaHandles, type MarkdownMedia } from "./media";
 export async function compileArticleBody(articleId: string, content: string): Promise<Root> {
   "use cache";
   cacheLife("hours");
-  cacheTag(`article:${articleId}`, "articles");
+  cacheTag(tags.article(articleId), tags.articles);
 
   const handles = scanMediaHandles(content);
   const rows = handles.length

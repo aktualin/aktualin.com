@@ -1,4 +1,5 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
+import { tags } from "@/lib/revalidate";
 import { prisma } from "@/lib/prisma";
 import { formatRelative } from "@/lib/format";
 
@@ -114,6 +115,7 @@ function toCard(row: CardRow, now: number): ArticleCard {
 export async function getNavigation(): Promise<NavigationItem[]> {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.categories, tags.articles);
 
   const categories = await prisma.category.findMany({
     where: { isActive: true, parentId: null },
@@ -146,6 +148,7 @@ export async function getNavigation(): Promise<NavigationItem[]> {
 export async function getFeaturedTopics(limit = 3): Promise<TopicSummary[]> {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.topics);
 
   const rows = await prisma.topic.findMany({
     where: { isFeatured: true },
@@ -170,6 +173,7 @@ export async function getFeaturedTopics(limit = 3): Promise<TopicSummary[]> {
 export async function getAllTopics(): Promise<TopicSummary[]> {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.topics);
 
   const rows = await prisma.topic.findMany({
     orderBy: { order: "asc" },
@@ -192,6 +196,7 @@ export async function getAllTopics(): Promise<TopicSummary[]> {
 export async function getBreakingArticles(limit = 3): Promise<ArticleCard[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles);
 
   const rows = await prisma.article.findMany({
     where: { ...publishedWhere(), isBreaking: true },
@@ -207,6 +212,7 @@ export async function getBreakingArticles(limit = 3): Promise<ArticleCard[]> {
 export async function getTopStories(limit = 6): Promise<ArticleCard[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles);
 
   const rows = await prisma.article.findMany({
     where: { ...publishedWhere(), isFeatured: true },
@@ -222,6 +228,7 @@ export async function getTopStories(limit = 6): Promise<ArticleCard[]> {
 export async function getLatestArticles(limit = 8, skip = 0): Promise<ArticleCard[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles);
 
   const rows = await prisma.article.findMany({
     where: publishedWhere(),
@@ -238,6 +245,7 @@ export async function getLatestArticles(limit = 8, skip = 0): Promise<ArticleCar
 export async function getMostRead(limit = 10): Promise<ArticleCard[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles);
 
   const rows = await prisma.article.findMany({
     where: publishedWhere(),
@@ -263,6 +271,7 @@ export async function getCategorySections(
 ): Promise<CategorySection[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles, tags.categories);
 
   const categories = await prisma.category.findMany({
     where: { isActive: true, parentId: null },
@@ -293,6 +302,7 @@ export async function getCategorySections(
 export async function getCategory(slug: string) {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.categories);
 
   return prisma.category.findUnique({
     where: { slug },
@@ -325,6 +335,7 @@ export async function getArticlesByCategory(
 ): Promise<PagedArticles> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles, tags.categories);
 
   // Include a parent category's sub-sections, so /olahraga also lists
   // everything filed under Sepak Bola and Bulu Tangkis.
@@ -364,6 +375,7 @@ export async function getArticlesByCategory(
 export async function getArticle(slug: string): Promise<ArticleDetail | null> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles);
 
   const row = await prisma.article.findFirst({
     where: { slug, ...publishedWhere() },
@@ -394,6 +406,10 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
 
   if (!row) return null;
 
+  // getArticle is keyed by slug, but writes know the id; tag both so either
+  // kind of invalidation reaches this entry.
+  cacheTag(tags.article(row.id), tags.article(slug));
+
   const { content, media, ...rest } = row;
   const card = toCard(rest, Date.now());
 
@@ -422,6 +438,7 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
 export async function getRelatedArticles(slug: string, limit = 4): Promise<ArticleCard[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles);
 
   const article = await prisma.article.findUnique({
     where: { slug },
@@ -430,6 +447,7 @@ export async function getRelatedArticles(slug: string, limit = 4): Promise<Artic
 
   if (!article) return [];
 
+  cacheTag(tags.article(slug));
   const topicIds = article.topics.map((topic) => topic.id);
   const rows = await prisma.article.findMany({
     where: {
@@ -452,6 +470,7 @@ export async function getRelatedArticles(slug: string, limit = 4): Promise<Artic
 export async function getTopic(slug: string): Promise<TopicSummary | null> {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.topics);
 
   const row = await prisma.topic.findUnique({
     where: { slug },
@@ -473,6 +492,7 @@ export async function getTopic(slug: string): Promise<TopicSummary | null> {
 export async function getArticlesByTopic(slug: string, limit = 12): Promise<ArticleCard[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles, tags.topics);
 
   const rows = await prisma.article.findMany({
     where: { ...publishedWhere(), topics: { some: { slug } } },
@@ -488,6 +508,7 @@ export async function getArticlesByTopic(slug: string, limit = 12): Promise<Arti
 export async function searchArticles(query: string, limit = 20): Promise<ArticleCard[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(tags.articles);
 
   const term = query.trim();
   if (term.length < 2) return [];
@@ -515,6 +536,7 @@ export async function searchArticles(query: string, limit = 20): Promise<Article
 export async function getPublishedSlugs(limit = 100) {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.articles);
 
   const rows = await prisma.article.findMany({
     where: publishedWhere(),
@@ -529,6 +551,7 @@ export async function getPublishedSlugs(limit = 100) {
 export async function getCategorySlugs() {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.categories);
 
   const rows = await prisma.category.findMany({
     where: { isActive: true },
@@ -541,6 +564,7 @@ export async function getCategorySlugs() {
 export async function getTopicSlugs() {
   "use cache";
   cacheLife("hours");
+  cacheTag(tags.topics);
 
   const rows = await prisma.topic.findMany({ select: { slug: true } });
   return rows.map((row) => row.slug);
