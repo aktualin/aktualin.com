@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import { getStrings } from "@/lib/settings";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -21,14 +22,16 @@ const newsreader = Newsreader({
   style: ["normal", "italic"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Aktualin — Berita Terkini Indonesia dan Dunia",
-    template: "%s — Aktualin",
-  },
-  description:
-    "Aktualin menyajikan berita terbaru seputar politik, dunia, olahraga, bisnis, teknologi, hiburan, budaya, dan gaya hidup.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const strings = await getStrings();
+  return {
+    title: {
+      default: strings["seo.default.title"],
+      template: strings["seo.title.template"],
+    },
+    description: strings["seo.default.description"],
+  };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

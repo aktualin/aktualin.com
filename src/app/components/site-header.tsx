@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { NavigationItem } from "@/lib/content";
-import { StoryCard } from "@/app/components/story-card";
+import type { LinkItemView } from "@/lib/settings";
+import type { Strings } from "@/lib/strings";
+import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -21,11 +23,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-function AktualinLogo() {
+function AktualinLogo({ brand, homeLabel }: { brand: string; homeLabel: string }) {
   return (
-    <Link href="/" aria-label="Aktualin — Beranda" className="flex items-center">
+    <Link href="/" aria-label={`${brand} — ${homeLabel}`} className="flex items-center">
       <span className="font-serif text-2xl font-bold leading-none tracking-tight text-white sm:text-[1.6rem]">
-        Aktualin<span className="text-brand">.</span>
+        {brand}
+        <span className="text-brand">.</span>
       </span>
     </Link>
   );
@@ -42,9 +45,11 @@ function ActiveRule() {
 }
 
 function SearchForm({
+  strings,
   onSubmitted,
   autoFocus = false,
 }: {
+  strings: Strings;
   onSubmitted?: () => void;
   autoFocus?: boolean;
 }) {
@@ -68,22 +73,34 @@ function SearchForm({
         value={value}
         autoFocus={autoFocus}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Cari berita, topik, atau kata kunci…"
-        aria-label="Cari"
+        placeholder={strings["nav.searchPlaceholder"]}
+        aria-label={strings["nav.search"]}
         className="h-11 w-full rounded-l-lg border border-line-strong px-4 text-sm outline-none focus:border-ink"
       />
       <button
         type="submit"
         className="h-11 shrink-0 rounded-r-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
       >
-        Cari
+        {strings["nav.search"]}
       </button>
     </form>
   );
 }
 
-export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
+export function SiteHeader({
+  navigation,
+  strings,
+  utilityLinks,
+}: {
+  navigation: NavigationItem[];
+  strings: Strings;
+  utilityLinks: LinkItemView[];
+}) {
   const pathname = usePathname();
+  const labels: StoryCardLabels = {
+    live: strings["badge.live"],
+    breaking: strings["badge.breaking"],
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -118,15 +135,18 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
             <SheetContent side="left" className="bg-surface text-ink">
               <SheetHeader>
                 <SheetTitle className="text-left">
-                  <span className="font-serif text-xl font-bold">Aktualin<span className="text-brand">.</span></span>
+                  <span className="font-serif text-xl font-bold">
+                    {strings["site.brand"]}
+                    <span className="text-brand">.</span>
+                  </span>
                 </SheetTitle>
               </SheetHeader>
               <div className="px-4 pb-6">
-                <SearchForm onSubmitted={() => setMenuOpen(false)} />
+                <SearchForm strings={strings} onSubmitted={() => setMenuOpen(false)} />
                 <ul className="mt-4">
                   <li className="border-b border-line">
                     <Link href="/" className="block py-3 text-sm font-bold">
-                      Beranda
+                      {strings["nav.home"]}
                     </Link>
                   </li>
                   {navigation.map((item) => (
@@ -147,26 +167,33 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
                       )}
                     </li>
                   ))}
-                  <li>
-                    <Link href="/topik" className="block py-3 text-sm font-bold">
-                      Topik
-                    </Link>
-                  </li>
+                  {utilityLinks.map((link) => (
+                    <li key={link.id}>
+                      <Link href={link.href} className="block py-3 text-sm font-bold">
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </div>
             </SheetContent>
           </Sheet>
 
-          <AktualinLogo />
+          <AktualinLogo brand={strings["site.brand"]} homeLabel={strings["nav.home"]} />
 
           <div className="ml-auto flex items-center gap-2">
-            <Link
-              href="/topik"
-              className="hidden text-sm font-semibold text-white/80 hover:text-white sm:block"
-            >
-              Topik
-            </Link>
-            <span aria-hidden className="hidden h-5 w-px bg-white/25 sm:block" />
+            {utilityLinks.map((link) => (
+              <Link
+                key={link.id}
+                href={link.href}
+                className="hidden text-sm font-semibold text-white/80 hover:text-white sm:block"
+              >
+                {link.label}
+              </Link>
+            ))}
+            {utilityLinks.length > 0 && (
+              <span aria-hidden className="hidden h-5 w-px bg-white/25 sm:block" />
+            )}
             <button
               type="button"
               onClick={() => setSearchOpen((open) => !open)}
@@ -177,7 +204,7 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
                 <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
                 <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
-              <span className="hidden sm:inline">Cari</span>
+              <span className="hidden sm:inline">{strings["nav.search"]}</span>
             </button>
           </div>
         </div>
@@ -193,7 +220,7 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
           <NavigationMenuItem>
             <NavigationMenuLink asChild>
               <Link href="/" className={navItemClass(pathname === "/")}>
-                Beranda
+                {strings["nav.home"]}
                 {pathname === "/" && <ActiveRule />}
               </Link>
             </NavigationMenuLink>
@@ -218,7 +245,7 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
                             href={`/${item.slug}`}
                             className="headline text-lg story-link"
                           >
-                            Semua {item.name}
+                            {strings["nav.allPrefix"]} {item.name}
                           </Link>
                           <span className="section-rule mt-2" aria-hidden />
                           {item.description && (
@@ -244,7 +271,12 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
                         {item.featured.length > 0 && (
                           <div className="grid grid-cols-3 gap-6 border-l border-line pl-8">
                             {item.featured.map((article) => (
-                              <StoryCard key={article.id} article={article} variant="compact" />
+                              <StoryCard
+                                key={article.id}
+                                article={article}
+                                labels={labels}
+                                variant="compact"
+                              />
                             ))}
                           </div>
                         )}
@@ -269,7 +301,11 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
       {searchOpen && (
         <div className="border-b border-line bg-surface-muted">
           <div className="mx-auto max-w-3xl px-4 py-4">
-            <SearchForm autoFocus onSubmitted={() => setSearchOpen(false)} />
+            <SearchForm
+              strings={strings}
+              autoFocus
+              onSubmitted={() => setSearchOpen(false)}
+            />
           </div>
         </div>
       )}

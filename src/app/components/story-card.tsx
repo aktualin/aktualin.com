@@ -12,13 +12,20 @@ const TITLE_SIZES: Record<Variant, string> = {
   text: "text-base",
 };
 
-function MetaRow({ article }: { article: ArticleCard }) {
+// Labels are passed in rather than fetched: StoryCard is shared with the
+// client-side mega menu, so it cannot call the server-only settings reader.
+export interface StoryCardLabels {
+  live: string;
+  breaking: string;
+}
+
+function MetaRow({ article, labels }: { article: ArticleCard; labels: StoryCardLabels }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
       {article.isLive && (
         <span className="inline-flex items-center gap-1 font-semibold text-brand">
           <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />
-          Live
+          {labels.live}
         </span>
       )}
       <Link
@@ -37,10 +44,12 @@ const KICKER_CLASS = "text-xs font-semibold text-brand";
 
 export function StoryCard({
   article,
+  labels,
   variant = "standard",
   priority = false,
 }: {
   article: ArticleCard;
+  labels: StoryCardLabels;
   variant?: Variant;
   priority?: boolean;
 }) {
@@ -55,7 +64,7 @@ export function StoryCard({
             {article.title}
           </Link>
         </h3>
-        <MetaRow article={article} />
+        <MetaRow article={article} labels={labels} />
       </article>
     );
   }
@@ -69,7 +78,7 @@ export function StoryCard({
               {article.title}
             </Link>
           </h3>
-          <MetaRow article={article} />
+          <MetaRow article={article} labels={labels} />
         </div>
         {article.cover && (
           <Link href={href} className="relative block h-16 w-24 shrink-0 overflow-hidden rounded-lg sm:h-20 sm:w-32">
@@ -105,7 +114,7 @@ export function StoryCard({
           />
           {article.isBreaking && (
             <span className="absolute left-2 top-2 rounded bg-brand px-2 py-0.5 text-[0.7rem] font-semibold text-white">
-              Breaking
+              {labels.breaking}
             </span>
           )}
         </Link>
@@ -119,7 +128,7 @@ export function StoryCard({
       {(variant === "lead" || variant === "standard") && (
         <p className="mt-2 line-clamp-3 text-sm leading-6 text-ink-soft">{article.summary}</p>
       )}
-      <MetaRow article={article} />
+      <MetaRow article={article} labels={labels} />
     </article>
   );
 }

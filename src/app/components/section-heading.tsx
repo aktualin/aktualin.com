@@ -1,12 +1,15 @@
 import Link from "next/link";
+import { getStrings } from "@/lib/settings";
 
-export function SectionHeading({
+export async function SectionHeading({
   title,
   href,
 }: {
   title: string;
   href?: string;
 }) {
+  const strings = await getStrings();
+
   return (
     <div className="mb-5 flex items-end justify-between gap-4">
       <div>
@@ -26,7 +29,7 @@ export function SectionHeading({
           href={href}
           className="shrink-0 pb-0.5 text-sm font-semibold text-brand transition-colors hover:text-brand-dark"
         >
-          Semua {title}
+          {strings["nav.allPrefix"]} {title}
         </Link>
       )}
     </div>

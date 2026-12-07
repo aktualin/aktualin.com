@@ -7,8 +7,9 @@ import {
   getMostRead,
   getTopStories,
 } from "@/lib/content";
+import { getStrings } from "@/lib/settings";
 import { BreakingNewsBar } from "@/app/components/breaking-news-bar";
-import { StoryCard } from "@/app/components/story-card";
+import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { SectionHeading } from "@/app/components/section-heading";
 import { MostReadList } from "@/app/components/most-read-list";
 import { TopicTeaser } from "@/app/components/topic-teaser";
@@ -19,20 +20,34 @@ async function BreakingBar() {
 }
 
 async function HeroSection() {
-  const [top, latest] = await Promise.all([getTopStories(1), getLatestArticles(4)]);
+  const [top, latest, strings] = await Promise.all([
+    getTopStories(1),
+    getLatestArticles(4),
+    getStrings(),
+  ]);
   const lead = top[0] ?? null;
   const secondary = latest.filter((article) => article.slug !== lead?.slug).slice(0, 3);
 
   if (!lead) return null;
 
+  const labels: StoryCardLabels = {
+    live: strings["badge.live"],
+    breaking: strings["badge.breaking"],
+  };
+
   return (
     <section className="grid gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <StoryCard article={lead} variant="lead" priority />
+        <StoryCard article={lead} labels={labels} variant="lead" priority />
       </div>
       <div className="flex flex-col gap-4 lg:border-l lg:border-line lg:pl-6">
         {secondary.map((article) => (
-          <StoryCard key={article.id} article={article} variant="horizontal" />
+          <StoryCard
+            key={article.id}
+            article={article}
+            labels={labels}
+            variant="horizontal"
+          />
         ))}
       </div>
     </section>
@@ -45,12 +60,12 @@ async function MostReadSection() {
 }
 
 async function TopicsRow() {
-  const topics = await getFeaturedTopics(3);
+  const [topics, strings] = await Promise.all([getFeaturedTopics(3), getStrings()]);
   if (topics.length === 0) return null;
 
   return (
     <section>
-      <SectionHeading title="Topik Pilihan" />
+      <SectionHeading title={strings["section.featuredTopics"]} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {topics.map((topic) => (
           <TopicTeaser key={topic.slug} topic={topic} />
@@ -61,7 +76,11 @@ async function TopicsRow() {
 }
 
 async function CategorySections() {
-  const sections = await getCategorySections(4, 4);
+  const [sections, strings] = await Promise.all([getCategorySections(4, 4), getStrings()]);
+  const labels: StoryCardLabels = {
+    live: strings["badge.live"],
+    breaking: strings["badge.breaking"],
+  };
 
   return (
     <div className="flex flex-col gap-10">
@@ -72,10 +91,15 @@ async function CategorySections() {
           <section key={section.slug}>
             <SectionHeading title={section.name} href={`/${section.slug}`} />
             <div className="grid gap-6 lg:grid-cols-2">
-              <StoryCard article={first} variant="standard" />
+              <StoryCard article={first} labels={labels} variant="standard" />
               <div className="flex flex-col gap-3">
                 {rest.map((article) => (
-                  <StoryCard key={article.id} article={article} variant="horizontal" />
+                  <StoryCard
+            key={article.id}
+            article={article}
+            labels={labels}
+            variant="horizontal"
+          />
                 ))}
               </div>
             </div>

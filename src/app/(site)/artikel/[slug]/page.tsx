@@ -11,9 +11,11 @@ import {
 } from "@/lib/content";
 import { compileArticleBody } from "@/lib/markdown/render";
 import { formatDateTime, formatViews } from "@/lib/format";
-import { StoryCard } from "@/app/components/story-card";
+import { getLinkGroups, getStrings } from "@/lib/settings";
+import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { ArticleContent } from "@/app/components/article-content";
 import { MostReadList } from "@/app/components/most-read-list";
+import { ShareRow } from "@/app/components/share-row";
 
 export async function generateStaticParams() {
   const slugs = await getPublishedSlugs(50);
@@ -24,8 +26,8 @@ export async function generateMetadata({
   params,
 }: PageProps<"/artikel/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const article = await getArticle(slug);
-  if (!article) return { title: "Artikel tidak ditemukan" };
+  const [article, strings] = await Promise.all([getArticle(slug), getStrings()]);
+  if (!article) return { title: strings["article.notFound"] };
   return {
     title: article.title,
     description: article.summary,
@@ -38,20 +40,23 @@ export async function generateMetadata({
   };
 }
 
-const SHARE_TARGETS = ["Bagikan", "Facebook", "X", "WhatsApp", "Salin Tautan"];
-
 async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const article = await getArticle(slug);
+  const [article, strings, shareGroups] = await Promise.all([
+    getArticle(slug),
+    getStrings(),
+    getLinkGroups("SHARE"),
+  ]);
   if (!article) notFound();
 
+  const shareItems = shareGroups.flatMap((group) => group.items);
   const tree = await compileArticleBody(article.id, article.content);
 
   return (
     <article>
       <nav className="text-sm text-ink-muted">
         <Link href="/" className="hover:text-brand">
-          Beranda
+          {strings["nav.home"]}
         </Link>
         <span className="mx-2" aria-hidden>
           ›
@@ -85,7 +90,8 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
           <div className="ml-auto text-right text-xs text-ink-muted">
             <p>{formatDateTime(article.publishedAt)}</p>
             <p className="mt-0.5">
-              {article.readMinutes} menit baca · {formatViews(article.views)} dibaca
+              {article.readMinutes} {strings["article.readMinutes"]} ·{" "}
+              {formatViews(article.views)} {strings["article.views"]}
             </p>
           </div>
         </div>
@@ -114,29 +120,21 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
         </figure>
       )}
 
-      <ul className="mt-6 flex flex-wrap items-center gap-2">
-        {SHARE_TARGETS.map((target, index) => (
-          <li key={target}>
-            <span
-              className={`inline-block text-xs font-semibold ${
-                index === 0
-                  ? "text-ink-muted"
-                  : "rounded-full border border-line-strong px-3 py-1 text-ink-soft transition-colors hover:border-ink hover:text-ink"
-              }`}
-            >
-              {target}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <ShareRow
+        heading={strings["section.share"]}
+        title={article.title}
+        items={shareItems}
+      />
 
       <div className="article-prose mt-6 max-w-[42rem]">
-        <ArticleContent tree={tree} />
+        <ArticleContent tree={tree} videoTitle={strings["article.videoTitle"]} />
       </div>
 
       {article.topics.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
-          <span className="text-sm font-semibold text-ink-muted">Topik terkait</span>
+          <span className="text-sm font-semibold text-ink-muted">
+            {strings["section.relatedTopics"]}
+          </span>
           {article.topics.map((topic) => (
             <Link
               key={topic.slug}
@@ -154,18 +152,23 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
 
 async function RelatedSection({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const related = await getRelatedArticles(slug, 4);
+  const [related, strings] = await Promise.all([getRelatedArticles(slug, 4), getStrings()]);
   if (related.length === 0) return null;
+
+  const labels: StoryCardLabels = {
+    live: strings["badge.live"],
+    breaking: strings["badge.breaking"],
+  };
 
   return (
     <section className="mt-12 border-t border-line-strong pt-6">
       <h2 className="headline mb-5 text-xl">
-        Baca Juga
+        {strings["section.readAlso"]}
         <span className="section-rule mt-2" aria-hidden />
       </h2>
       <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
         {related.map((article) => (
-          <StoryCard key={article.id} article={article} variant="compact" />
+          <StoryCard key={article.id} article={article} labels={labels} variant="compact" />
         ))}
       </div>
     </section>

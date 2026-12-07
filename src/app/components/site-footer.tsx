@@ -1,49 +1,27 @@
 import Link from "next/link";
 import type { NavigationItem } from "@/lib/content";
-
-const FOOTER_LINKS = [
-  {
-    heading: "Tentang Aktualin",
-    links: [
-      { label: "Tentang Kami", href: "/" },
-      { label: "Redaksi", href: "/" },
-      { label: "Pedoman Media Siber", href: "/" },
-      { label: "Karier", href: "/" },
-    ],
-  },
-  {
-    heading: "Bantuan",
-    links: [
-      { label: "Kontak", href: "/" },
-      { label: "Kirim Tip Berita", href: "/" },
-      { label: "Pasang Iklan", href: "/" },
-      { label: "Berlangganan", href: "/" },
-    ],
-  },
-  {
-    heading: "Ketentuan",
-    links: [
-      { label: "Kebijakan Privasi", href: "/" },
-      { label: "Syarat & Ketentuan", href: "/" },
-      { label: "Kebijakan Kuki", href: "/" },
-      { label: "Hak Jawab", href: "/" },
-    ],
-  },
-];
-
-const SOCIALS = ["Facebook", "X", "Instagram", "YouTube", "WhatsApp"];
+import { getLinkGroups, getStrings } from "@/lib/settings";
+import { t } from "@/lib/strings";
 
 // Evaluated once at module load, so it does not count as request-time data
 // during prerendering (unlike calling new Date() inside the component).
 const CURRENT_YEAR = new Date().getFullYear();
 
-export function SiteFooter({ navigation }: { navigation: NavigationItem[] }) {
+export async function SiteFooter({ navigation }: { navigation: NavigationItem[] }) {
+  const [strings, footerGroups, socialGroups] = await Promise.all([
+    getStrings(),
+    getLinkGroups("FOOTER"),
+    getLinkGroups("SOCIAL"),
+  ]);
+  const socials = socialGroups.flatMap((group) => group.items);
+
   return (
     <footer className="mt-16 border-t-2 border-brand bg-masthead text-white">
       <div className="mx-auto max-w-6xl px-4 py-12">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-8">
           <Link href="/" className="font-serif text-2xl font-bold tracking-tight">
-            Aktualin<span className="text-brand">.</span>
+            {strings["site.brand"]}
+            <span className="text-brand">.</span>
           </Link>
           <nav aria-label="Kategori">
             <ul className="flex flex-wrap gap-x-5 gap-y-2">
@@ -62,15 +40,18 @@ export function SiteFooter({ navigation }: { navigation: NavigationItem[] }) {
         </div>
 
         <div className="grid gap-8 py-8 sm:grid-cols-2 lg:grid-cols-4">
-          {FOOTER_LINKS.map((column) => (
-            <div key={column.heading}>
-              <h3 className="text-sm font-semibold text-white/55">
-                {column.heading}
-              </h3>
+          {footerGroups.map((column) => (
+            <div key={column.id}>
+              {column.heading && (
+                <h3 className="text-sm font-semibold text-white/55">{column.heading}</h3>
+              )}
               <ul className="mt-3 space-y-2">
-                {column.links.map((link) => (
-                  <li key={link.label}>
-                    <Link href={link.href} className="text-sm text-white/85 transition-colors hover:text-white">
+                {column.items.map((link) => (
+                  <li key={link.id}>
+                    <Link
+                      href={link.href}
+                      className="text-sm text-white/85 transition-colors hover:text-white"
+                    >
                       {link.label}
                     </Link>
                   </li>
@@ -78,28 +59,33 @@ export function SiteFooter({ navigation }: { navigation: NavigationItem[] }) {
               </ul>
             </div>
           ))}
-          <div>
-            <h3 className="text-sm font-semibold text-white/55">Ikuti Kami</h3>
-            <ul className="mt-3 space-y-2">
-              {SOCIALS.map((social) => (
-                <li key={social}>
-                  <span className="text-sm text-white/85 transition-colors hover:text-white">
-                    {social}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {socials.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-white/55">
+                {strings["footer.follow"]}
+              </h3>
+              <ul className="mt-3 space-y-2">
+                {socials.map((social) => (
+                  <li key={social.id}>
+                    <a
+                      href={social.href}
+                      {...(social.isExternal
+                        ? { target: "_blank", rel: "noopener noreferrer" }
+                        : {})}
+                      className="text-sm text-white/85 transition-colors hover:text-white"
+                    >
+                      {social.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <div className="border-t border-white/15 pt-6 text-xs text-white/60">
-          <p>
-            © {CURRENT_YEAR} Aktualin Media. Seluruh materi di situs ini adalah
-            konten contoh untuk keperluan pengembangan.
-          </p>
-          <p className="mt-2">
-            Aktualin hadir untuk menyajikan berita yang jelas, berimbang, dan tepercaya.
-          </p>
+          <p>{t(strings, "site.copyright", { year: CURRENT_YEAR })}</p>
+          <p className="mt-2">{strings["site.tagline"]}</p>
         </div>
       </div>
     </footer>

@@ -39,6 +39,14 @@ enum MediaRole {
   INLINE
 }
 
+// Where a set of links is rendered. One editor screen covers them all.
+enum LinkPlacement {
+  FOOTER
+  SOCIAL
+  UTILITY
+  SHARE
+}
+
 model User {
   id           String    @id @default(cuid())
   email        String    @unique
@@ -192,4 +200,53 @@ model ArticleMedia {
 
   @@id([articleId, mediaId, role])
   @@index([articleId, role, sortOrder])
+}
+
+// Every reader-visible word that is not part of an article lives here, so copy
+// can change without a deploy. The TypeScript defaults in src/lib/settings.ts
+// are the schema of this table and the disaster floor: a missing row or a DB
+// outage degrades to committed copy instead of a blank heading.
+model ContentString {
+  // Dotted namespace: "site.brand", "section.mostRead", "badge.breaking".
+  key       String   @id
+  value     String
+  // Grouping for the admin editor only.
+  group     String   @default("general")
+  // Editor-facing note: where it appears, what it must not exceed.
+  note      String?
+  updatedAt DateTime @updatedAt
+
+  @@index([group])
+}
+
+model LinkGroup {
+  id        String        @id @default(cuid())
+  placement LinkPlacement
+  // Column heading ("Tentang Aktualin"); null for SOCIAL/SHARE rows that take
+  // their heading from a ContentString instead.
+  heading   String?
+  order     Int           @default(0)
+  isActive  Boolean       @default(true)
+
+  items LinkItem[]
+
+  @@index([placement, order])
+}
+
+model LinkItem {
+  id      String @id @default(cuid())
+  groupId String
+  label   String
+  // Internal path, external URL, or a share-intent template containing {url}
+  // and {title} placeholders for SHARE items. "copy" copies the current URL.
+  href       String
+  // Icon name resolved by the app; SVG paths are code, not editorial copy.
+  icon       String?
+  isExternal Boolean @default(false)
+  order      Int     @default(0)
+  isActive   Boolean @default(true)
+
+  group LinkGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, order])
 }

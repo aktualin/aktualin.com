@@ -8,7 +8,9 @@ import {
   getCategorySlugs,
   getMostRead,
 } from "@/lib/content";
-import { StoryCard } from "@/app/components/story-card";
+import { getStrings } from "@/lib/settings";
+import { t } from "@/lib/strings";
+import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { MostReadList } from "@/app/components/most-read-list";
 
 export async function generateStaticParams() {
@@ -20,8 +22,8 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[category]">): Promise<Metadata> {
   const { category } = await params;
-  const found = await getCategory(category);
-  if (!found) return { title: "Kategori tidak ditemukan" };
+  const [found, strings] = await Promise.all([getCategory(category), getStrings()]);
+  if (!found) return { title: strings["article.categoryNotFound"] };
   return {
     title: found.name,
     description: found.description ?? undefined,
@@ -38,10 +40,14 @@ async function CategoryContent({
   const [{ category: slug }, { page: pageParam }] = await Promise.all([params, searchParams]);
   const page = Math.max(1, Number(Array.isArray(pageParam) ? pageParam[0] : pageParam) || 1);
 
-  const category = await getCategory(slug);
+  const [category, strings] = await Promise.all([getCategory(slug), getStrings()]);
   if (!category) notFound();
 
   const { items, totalPages, total } = await getArticlesByCategory(slug, page, 9);
+  const labels: StoryCardLabels = {
+    live: strings["badge.live"],
+    breaking: strings["badge.breaking"],
+  };
 
   return (
     <>
@@ -76,15 +82,14 @@ async function CategoryContent({
       </header>
 
       {items.length === 0 ? (
-        <p className="py-16 text-center text-ink-muted">
-          Belum ada artikel pada kategori ini.
-        </p>
+        <p className="py-16 text-center text-ink-muted">{strings["empty.category"]}</p>
       ) : (
         <div className="mt-6 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((article, index) => (
             <StoryCard
               key={article.id}
               article={article}
+              labels={labels}
               variant="standard"
               priority={index === 0 && page === 1}
             />
@@ -99,18 +104,22 @@ async function CategoryContent({
               href={`/${slug}?page=${page - 1}`}
               className="rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-ink"
             >
-              Sebelumnya
+              {strings["pagination.prev"]}
             </Link>
           )}
           <span className="px-4 py-2 text-sm text-ink-muted">
-            Halaman {page} dari {totalPages} · {total} artikel
+            {t(strings, "pagination.summary", {
+              page,
+              total: totalPages,
+              count: total,
+            })}
           </span>
           {page < totalPages && (
             <Link
               href={`/${slug}?page=${page + 1}`}
               className="rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold transition-colors hover:border-ink"
             >
-              Berikutnya
+              {strings["pagination.next"]}
             </Link>
           )}
         </nav>

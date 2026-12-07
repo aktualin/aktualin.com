@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { ArticleCard } from "@/lib/content";
+import { getStrings } from "@/lib/settings";
 
-export function MostReadList({ articles }: { articles: ArticleCard[] }) {
+export async function MostReadList({ articles }: { articles: ArticleCard[] }) {
   if (articles.length === 0) return null;
+
+  const strings = await getStrings();
 
   return (
     <section>
       <div className="mb-5">
-        <h2 className="headline text-xl sm:text-2xl">Terpopuler</h2>
+        <h2 className="headline text-xl sm:text-2xl">{strings["section.mostRead"]}</h2>
         <span className="section-rule mt-2" aria-hidden />
       </div>
       <ol className="flex flex-col">

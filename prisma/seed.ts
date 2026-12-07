@@ -4,6 +4,7 @@ import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { markdownToPlainText } from "../src/lib/markdown/plain-text";
+import { STRING_DEFAULTS, stringGroup } from "../src/lib/strings";
 import {
   AVATARS,
   CREDITS,
@@ -148,6 +149,89 @@ const topics = [
     accentColor: "#1d4ed8",
     isFeatured: true,
     order: 4,
+  },
+];
+
+// Link sets rendered by the footer, the masthead and the article share row.
+// hrefs may contain {url} and {title} placeholders (filled in by the client on
+// click); "copy" copies the current URL.
+const LINK_GROUPS = [
+  {
+    placement: "FOOTER" as const,
+    heading: "Tentang Aktualin",
+    order: 1,
+    items: [
+      { label: "Tentang Kami", href: "/" },
+      { label: "Redaksi", href: "/" },
+      { label: "Pedoman Media Siber", href: "/" },
+      { label: "Karier", href: "/" },
+    ],
+  },
+  {
+    placement: "FOOTER" as const,
+    heading: "Bantuan",
+    order: 2,
+    items: [
+      { label: "Kontak", href: "/" },
+      { label: "Kirim Tip Berita", href: "/" },
+      { label: "Pasang Iklan", href: "/" },
+      { label: "Berlangganan", href: "/" },
+    ],
+  },
+  {
+    placement: "FOOTER" as const,
+    heading: "Ketentuan",
+    order: 3,
+    items: [
+      { label: "Kebijakan Privasi", href: "/" },
+      { label: "Syarat & Ketentuan", href: "/" },
+      { label: "Kebijakan Kuki", href: "/" },
+      { label: "Hak Jawab", href: "/" },
+    ],
+  },
+  {
+    placement: "SOCIAL" as const,
+    heading: null,
+    order: 1,
+    items: [
+      { label: "Facebook", href: "https://www.facebook.com", icon: "facebook", isExternal: true },
+      { label: "X", href: "https://x.com", icon: "x", isExternal: true },
+      { label: "Instagram", href: "https://www.instagram.com", icon: "instagram", isExternal: true },
+      { label: "YouTube", href: "https://www.youtube.com", icon: "youtube", isExternal: true },
+      { label: "WhatsApp", href: "https://wa.me", icon: "whatsapp", isExternal: true },
+    ],
+  },
+  {
+    placement: "UTILITY" as const,
+    heading: null,
+    order: 1,
+    items: [{ label: "Topik", href: "/topik" }],
+  },
+  {
+    placement: "SHARE" as const,
+    heading: null,
+    order: 1,
+    items: [
+      {
+        label: "Facebook",
+        href: "https://www.facebook.com/sharer/sharer.php?u={url}",
+        icon: "facebook",
+        isExternal: true,
+      },
+      {
+        label: "X",
+        href: "https://twitter.com/intent/tweet?url={url}&text={title}",
+        icon: "x",
+        isExternal: true,
+      },
+      {
+        label: "WhatsApp",
+        href: "https://wa.me/?text={title}%20{url}",
+        icon: "whatsapp",
+        isExternal: true,
+      },
+      { label: "Salin Tautan", href: "copy", icon: "copy" },
+    ],
   },
 ];
 
@@ -882,6 +966,30 @@ async function main() {
   await prisma.category.deleteMany();
   await prisma.user.deleteMany();
   await prisma.mediaAsset.deleteMany();
+  await prisma.linkItem.deleteMany();
+  await prisma.linkGroup.deleteMany();
+  await prisma.contentString.deleteMany();
+
+  console.log("Menulis string konten dan tautan...");
+  await prisma.contentString.createMany({
+    data: Object.entries(STRING_DEFAULTS).map(([key, value]) => ({
+      key,
+      value,
+      group: stringGroup(key as keyof typeof STRING_DEFAULTS),
+    })),
+  });
+
+  for (const group of LINK_GROUPS) {
+    const { items, ...data } = group;
+    await prisma.linkGroup.create({
+      data: {
+        ...data,
+        items: {
+          create: items.map((item, index) => ({ ...item, order: index + 1 })),
+        },
+      },
+    });
+  }
 
   console.log(`Menulis ${MANIFEST.length} aset media...`);
   const mediaRecords = new Map<string, string>();
@@ -998,6 +1106,8 @@ async function main() {
     artikel: await prisma.article.count(),
     media: await prisma.mediaAsset.count(),
     galeri: await prisma.articleMedia.count(),
+    string: await prisma.contentString.count(),
+    tautan: await prisma.linkItem.count(),
   };
   console.log("Seed selesai:", counts);
 }

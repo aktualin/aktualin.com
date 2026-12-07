@@ -1,18 +1,22 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getAllTopics } from "@/lib/content";
+import { getStrings } from "@/lib/settings";
 import { TopicTeaser } from "@/app/components/topic-teaser";
 
-export const metadata: Metadata = {
-  title: "Topik",
-  description: "Jelajahi topik pilihan dan liputan mendalam Aktualin.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const strings = await getStrings();
+  return {
+    title: strings["topic.index.title"],
+    description: strings["topic.index.metaDescription"],
+  };
+}
 
 async function TopicIndex() {
-  const topics = await getAllTopics();
+  const [topics, strings] = await Promise.all([getAllTopics(), getStrings()]);
 
   if (topics.length === 0) {
-    return <p className="py-16 text-center text-ink-muted">Belum ada topik.</p>;
+    return <p className="py-16 text-center text-ink-muted">{strings["empty.topics"]}</p>;
   }
 
   return (
@@ -24,15 +28,19 @@ async function TopicIndex() {
   );
 }
 
-export default function TopicsPage() {
+export default async function TopicsPage() {
+  const strings = await getStrings();
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <header className="border-b border-line-strong pb-5">
-        <p className="text-xs font-semibold tracking-wide text-brand">Jelajahi</p>
-        <h1 className="headline mt-1 text-3xl sm:text-4xl">Topik</h1>
+        <p className="text-xs font-semibold tracking-wide text-brand">
+          {strings["topic.index.eyebrow"]}
+        </p>
+        <h1 className="headline mt-1 text-3xl sm:text-4xl">{strings["topic.index.title"]}</h1>
         <span className="section-rule mt-3" aria-hidden />
         <p className="article-prose mt-3 max-w-2xl text-lg text-ink-soft">
-          Kumpulan liputan mendalam, terkurasi per isu.
+          {strings["topic.index.description"]}
         </p>
       </header>
 

@@ -1,14 +1,20 @@
 import { Suspense } from "react";
 import { getNavigation } from "@/lib/content";
+import { getLinkGroups, getStrings } from "@/lib/settings";
 import { SiteHeader } from "@/app/components/site-header";
 import { SiteFooter } from "@/app/components/site-footer";
 
 async function Chrome({ children }: { children: React.ReactNode }) {
-  const navigation = await getNavigation();
+  const [navigation, strings, utilityGroups] = await Promise.all([
+    getNavigation(),
+    getStrings(),
+    getLinkGroups("UTILITY"),
+  ]);
+  const utilityLinks = utilityGroups.flatMap((group) => group.items);
 
   return (
     <>
-      <SiteHeader navigation={navigation} />
+      <SiteHeader navigation={navigation} strings={strings} utilityLinks={utilityLinks} />
       <div className="flex-1">{children}</div>
       <SiteFooter navigation={navigation} />
     </>

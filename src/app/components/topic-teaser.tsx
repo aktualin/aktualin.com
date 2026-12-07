@@ -1,10 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { TopicSummary } from "@/lib/content";
+import { getStrings } from "@/lib/settings";
 
 // The BBC "Future" / "Culture" style promo block: a bold, coloured teaser that
 // sends readers to a topic index page.
-export function TopicTeaser({ topic }: { topic: TopicSummary }) {
+export async function TopicTeaser({ topic }: { topic: TopicSummary }) {
+  const strings = await getStrings();
+
   return (
     <Link
       href={`/topik/${topic.slug}`}
@@ -28,11 +31,13 @@ export function TopicTeaser({ topic }: { topic: TopicSummary }) {
         aria-hidden
       />
       <div className="relative">
-        <p className="text-xs font-semibold tracking-wide text-white/75">Topik</p>
+        <p className="text-xs font-semibold tracking-wide text-white/75">
+          {strings["topic.eyebrow"]}
+        </p>
         <h3 className="headline mt-1 text-2xl sm:text-3xl">{topic.name}</h3>
         {topic.tagline && <p className="mt-2 text-sm text-white/90">{topic.tagline}</p>}
         <span className="mt-4 inline-block text-sm font-semibold underline decoration-white/50 decoration-2 underline-offset-4 transition-colors group-hover:decoration-white">
-          Jelajahi {topic.name}
+          {strings["topic.explorePrefix"]} {topic.name}
         </span>
       </div>
     </Link>
