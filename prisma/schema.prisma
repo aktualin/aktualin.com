@@ -11,11 +11,13 @@ datasource db {
   provider = "postgresql"
 }
 
-// Permissions for the upcoming admin panel.
+// Who an account is. Staff roles reach the admin panel; CUSTOMER is a reader
+// account and never gets editorial permissions.
 enum UserRole {
   ADMIN
   WRITER
   REVIEWER
+  CUSTOMER
 }
 
 // Editorial workflow: a writer drafts, a reviewer approves, then it publishes.
@@ -49,6 +51,10 @@ enum LinkPlacement {
 
 model User {
   id           String    @id @default(cuid())
+  // Identity comes from Sign in with Vercel; this is the OIDC `sub` claim and
+  // the only stable key. Email is the invite/link key: an admin creates the row
+  // first, and the first Vercel login with that email binds the account.
+  vercelUserId String?   @unique
   email        String    @unique
   name         String
   // Byline title shown to readers, e.g. "Koresponden Politik".
@@ -56,11 +62,11 @@ model User {
   bio          String?
   avatarId     String?
   role         UserRole  @default(WRITER)
-  passwordHash String?
-  // Bumped on password change / forced logout; embedded in the JWT and
-  // compared on every admin request, so old tokens die immediately.
+  // Bumped when an admin forces a logout or changes a role; embedded in the
+  // JWT and compared on every request, so old tokens die immediately.
   sessionVersion Int      @default(0)
   isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -181,7 +187,7 @@ model Article {
 model MediaAsset {
   id         String    @id @default(cuid())
   kind       MediaKind @default(IMAGE)
-  // Public URL = CLOUDFLARE_S3_CUSTOM_DOMAIN + "/" + storageKey, denormalised
+  // Public URL = Supabase Storage public base + "/" + storageKey, denormalised
   // so reads never need the bucket configuration.
   url        String
   storageKey String    @unique

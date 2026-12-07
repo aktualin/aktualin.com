@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { isStaffRole } from "@/lib/auth/roles";
+import { redirect } from "next/navigation";
 import { Toaster } from "@/components/ui/sonner";
 import { AdminShell } from "./components/admin-shell";
 import { FlashToasts } from "./components/flash-toasts";
@@ -24,6 +26,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   await connection();
 
   const user = await getCurrentUser();
+  // Reader accounts never render the editorial shell, even if they reach this
+  // segment through a stale link.
+  if (!isStaffRole(user.role)) redirect("/users");
 
   return (
     <AdminShell name={user.name} email={user.email} role={user.role}>

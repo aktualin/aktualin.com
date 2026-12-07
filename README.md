@@ -38,9 +38,9 @@ npm run dev                # http://localhost:3000
 ## Arsitektur data
 
 ```
-prisma/schema.prisma        Skema DB: User (role ADMIN/WRITER/REVIEWER),
+prisma/schema.prisma        Skema DB: User (role ADMIN/WRITER/REVIEWER/CUSTOMER),
                             Category (hierarkis), Topic, Article,
-                            ArticleImage (galeri multi-gambar), ArticleBlock.
+                            ArticleMedia, MediaAsset, ContentString, LinkGroup.
 prisma/seed.ts              Data contoh berbahasa Indonesia (fiktif).
 src/lib/prisma.ts           Singleton Prisma Client (driver adapter pg).
 src/lib/content.ts          Satu-satunya lapisan query. Semua halaman &
@@ -48,20 +48,35 @@ src/lib/content.ts          Satu-satunya lapisan query. Semua halaman &
                             `use cache` + `cacheLife` (Cache Components).
 src/app/api/*               Route handler HTTP (kontrak untuk admin panel /
                             klien lain): articles, categories, most-read,
-                            topics, search.
+                            topics, search, auth.
 src/app/(site)/*            Halaman publik: beranda, /[category],
                             /artikel/[slug], /topik/[slug], /cari.
 src/app/components/*        Komponen UI (header, footer, kartu berita, dll).
+src/lib/storage.ts          Klien S3 untuk Supabase Storage (media).
 ```
 
-Gambar artikel bisa **lebih dari satu**: satu sampul (`isCover`) plus galeri
-yang disisipkan ke dalam isi artikel lewat `ArticleBlock` bertipe `IMAGE`.
+## Autentikasi
 
-## Rencana lanjutan (belum dibangun)
+Login memakai **Sign in with Vercel** (OAuth 2.0 + OIDC, PKCE S256). Tidak ada
+kata sandi yang disimpan. Identitas (`sub`, email, nama) berasal dari Vercel;
+role dan metadata tetap di tabel `User` di Postgres.
 
-- **Halaman admin** `/admin` untuk pengelolaan konten dengan alur editorial
-  berbasis role: `ADMIN`, `WRITER`, `REVIEWER` (enum `UserRole` sudah ada di skema).
-- **Upload gambar ke Cloudflare R2** (S3-compatible). Variabel sudah
-  disiapkan di `.env.example` (`R2_*`); `ArticleImage.storageKey` menyimpan
-  object key agar file bisa diganti/dihapus dari admin panel.
-- **Autentikasi** untuk admin panel.
+- `/admin/login` — panel redaksi (`ADMIN`, `WRITER`, `REVIEWER`).
+- `/users/signin` — akun pembaca (`CUSTOMER`).
+
+Alurnya: `/api/auth/authorize` → halaman Vercel → `/api/auth/callback`.
+Callback menautkan `vercelUserId` ke baris `User` yang emailnya cocok
+(**invite-only**: email tak dikenal ditolak), lalu membuat sesi JWT + refresh
+token milik aplikasi sendiri.
+
+Membuat admin pertama:
+
+```bash
+npm run user:admin -- nama@email.com "Nama Lengkap"
+```
+
+Lalu login lewat `/admin/login` memakai akun Vercel dengan email tersebut.
+Variabel yang dibutuhkan ada di `.env.example` (`NEXT_PUBLIC_VERCEL_APP_CLIENT_ID`,
+`VERCEL_APP_CLIENT_SECRET`, `JWT_SECRET`). App OAuth dibuat di Vercel:
+**Team Settings → Apps → Create**, scope `openid email profile`, callback
+`http://localhost:3000/api/auth/callback` dan domain produksi.

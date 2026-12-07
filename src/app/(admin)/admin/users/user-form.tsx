@@ -14,7 +14,7 @@ export interface UserValues {
   email: string;
   title: string;
   bio: string;
-  role: "ADMIN" | "WRITER" | "REVIEWER";
+  role: "ADMIN" | "WRITER" | "REVIEWER" | "CUSTOMER";
   avatarId: string | null;
   isActive: boolean;
 }
@@ -25,6 +25,7 @@ const ROLES: { value: UserValues["role"]; label: string }[] = [
   { value: "ADMIN", label: "Administrator" },
   { value: "WRITER", label: "Penulis" },
   { value: "REVIEWER", label: "Peninjau" },
+  { value: "CUSTOMER", label: "Pembaca" },
 ];
 
 export function UserForm({
@@ -84,21 +85,19 @@ export function UserForm({
         />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="password">{isNew ? "Kata sandi" : "Kata sandi baru"}</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required={isNew}
-          placeholder={isNew ? "Minimal 10 karakter" : "Kosongkan jika tidak diubah"}
-        />
-        <p className="text-xs text-ink-muted">
-          {isNew
-            ? "Akun baru butuh kata sandi (minimal 10 karakter)."
-            : "Mengganti kata sandi akan mencabut semua sesi aktif pengguna ini."}
-        </p>
+      <div className="rounded-lg border border-line bg-surface-muted px-4 py-3 text-xs text-ink-muted">
+        {isNew ? (
+          <>
+            Tidak ada kata sandi. Setelah disimpan, orang ini masuk lewat{" "}
+            <strong className="text-ink">Sign in with Vercel</strong> memakai email di
+            atas; akun akan tertaut otomatis pada login pertama.
+          </>
+        ) : (
+          <>
+            Login memakai <strong className="text-ink">Sign in with Vercel</strong>. Mengubah
+            peran atau menonaktifkan akun akan langsung mencabut semua sesi aktifnya.
+          </>
+        )}
       </div>
 
       <CheckboxField

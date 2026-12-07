@@ -164,7 +164,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
                     action={deleteMediaAction}
                     id={asset.id}
                     title={`Hapus aset "${asset.handle}"?`}
-                    description="Artikel yang memakainya akan kehilangan media ini. Berkas di R2 tetap ada."
+                    description="Artikel yang memakainya akan kehilangan media ini. Berkas di Supabase Storage tetap ada."
                   />
                 ) : (
                   <p className="text-xs text-ink-muted">Hanya administrator yang dapat menghapus.</p>

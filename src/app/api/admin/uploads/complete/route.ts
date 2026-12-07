@@ -2,10 +2,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getApiUser } from "@/lib/auth/dal";
 import { uniqueHandle } from "@/lib/admin/media-upload";
-import { headObject, publicUrl } from "@/lib/r2";
+import { headObject, publicUrl } from "@/lib/storage";
 import { invalidateMedia } from "@/lib/revalidate";
 
-// Step 2 of the video upload. The browser says "I uploaded it"; we ask R2
+// Step 2 of the video upload. The browser says "I uploaded it"; we ask Supabase Storage
 // instead of believing it, and only then create the MediaAsset row.
 const bodySchema = z.object({
   storageKey: z.string().min(1),

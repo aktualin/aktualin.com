@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import type { UserRole } from "@/generated/prisma/enums";
 import { readAccessClaims } from "./session";
+import { homePathFor } from "./roles";
 
 // The Data Access Layer. Every admin page, Server Action and Route Handler asks
 // this module who is calling; nothing else is allowed to trust a cookie.
@@ -46,6 +47,12 @@ async function lookupCurrentUser(): Promise<CurrentUser | null> {
   return { id: user.id, email: user.email, name: user.name, role: user.role };
 }
 
+// Same lookup, but without a redirect. Reader pages use this so they can send
+// a signed-out visitor to /users/signin instead of the newsroom login.
+export async function getOptionalUser(): Promise<CurrentUser | null> {
+  return lookupCurrentUser();
+}
+
 export async function getCurrentUser(): Promise<CurrentUser> {
   const user = await lookupCurrentUser();
   if (!user) redirect("/admin/login");
@@ -54,7 +61,9 @@ export async function getCurrentUser(): Promise<CurrentUser> {
 
 export async function requireRole(...roles: UserRole[]): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!roles.includes(user.role)) redirect("/admin");
+  // A reader who somehow lands on an editorial page goes back to their account
+  // area instead of bouncing through /admin forever.
+  if (!roles.includes(user.role)) redirect(homePathFor(user.role));
   return user;
 }
 

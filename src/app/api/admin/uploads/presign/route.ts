@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { getApiUser } from "@/lib/auth/dal";
 import { VIDEO_LIMITS, videoStorageKey } from "@/lib/admin/media-upload";
-import { presignPut } from "@/lib/r2";
+import { presignPut } from "@/lib/storage";
 
-// Step 1 of the video upload: hand the browser a short-lived URL to PUT to R2
+// Step 1 of the video upload: hand the browser a short-lived URL to PUT to Supabase Storage
 // directly. Nothing is written to the database until /complete confirms the
 // object really exists.
 const bodySchema = z.object({

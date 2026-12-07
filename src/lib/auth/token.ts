@@ -5,7 +5,7 @@ import type { UserRole } from "@/generated/prisma/enums";
 // same module runs in proxy.ts (middleware) and in the data-access layer.
 //
 // The access token is a short-lived, stateless JWT. It carries the user's
-// sessionVersion, so a password change or forced logout bumps the column and
+// sessionVersion, so a forced logout or a role change bumps the column and
 // every outstanding access token stops matching on the next request. The
 // durable, revocable half of the session is the opaque refresh token in
 // refresh.ts.

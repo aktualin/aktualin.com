@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requireRole } from "@/lib/auth/dal";
-import { hashPassword } from "@/lib/auth/password";
 import { revokeAllForUser } from "@/lib/auth/refresh";
 import { refreshArticles } from "@/lib/revalidate";
 
@@ -14,9 +13,8 @@ const schema = z.object({
   email: z.string().trim().email("Email tidak valid."),
   title: z.string().trim().optional(),
   bio: z.string().trim().optional(),
-  role: z.enum(["ADMIN", "WRITER", "REVIEWER"]),
+  role: z.enum(["ADMIN", "WRITER", "REVIEWER", "CUSTOMER"]),
   avatarId: z.string().trim().optional(),
-  password: z.string().optional(),
 });
 
 export interface UserFormState {
@@ -47,7 +45,6 @@ export async function saveUserAction(
     bio: formData.get("bio"),
     role: formData.get("role"),
     avatarId: formData.get("avatarId"),
-    password: formData.get("password") || undefined,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Data tidak valid." };
@@ -84,34 +81,48 @@ export async function saveUserAction(
   };
 
   if (input.id) {
-    const changingPassword = Boolean(input.password);
-    if (changingPassword && input.password!.length < 10) {
-      return { error: "Kata sandi minimal 10 karakter." };
-    }
+    const existing = await prisma.user.findUnique({
+      where: { id: input.id },
+      select: { role: true, isActive: true },
+    });
+    if (!existing) return { error: "Pengguna tidak ditemukan." };
+
     await prisma.user.update({
       where: { id: input.id },
-      data: {
-        ...base,
-        ...(changingPassword
-          ? { passwordHash: await hashPassword(input.password!), sessionVersion: { increment: 1 } }
-          : {}),
-      },
+      data: base,
     });
-    // A new password, a demotion or a deactivation must cut existing sessions.
-    if (changingPassword || input.role !== "ADMIN" || !isActive) {
+
+    // A role change or deactivation must cut existing sessions immediately,
+    // because the access token still carries the old role.
+    const accessChanged = existing.role !== input.role || existing.isActive !== isActive;
+    if (accessChanged) {
+      await prisma.user.update({
+        where: { id: input.id },
+        data: { sessionVersion: { increment: 1 } },
+      });
       await revokeAllForUser(input.id);
     }
   } else {
-    if (!input.password || input.password.length < 10) {
-      return { error: "Akun baru butuh kata sandi minimal 10 karakter." };
-    }
-    await prisma.user.create({
-      data: { ...base, passwordHash: await hashPassword(input.password) },
-    });
+    // Invite-only: the row exists before the person ever signs in. Their first
+    // Sign in with Vercel whose email matches this row binds the identity.
+    await prisma.user.create({ data: base });
   }
 
   refreshArticles();
   redirect("/admin/users?saved=1");
+}
+
+export async function unlinkVercelAction(formData: FormData) {
+  await requireRole("ADMIN");
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  await prisma.user.update({
+    where: { id },
+    data: { vercelUserId: null, sessionVersion: { increment: 1 } },
+  });
+  await revokeAllForUser(id);
+  redirect("/admin/users?unlinked=1");
 }
 
 export async function deleteUserAction(formData: FormData) {

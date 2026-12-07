@@ -1,9 +1,9 @@
 /**
- * One-off: copy the demo seed's remote placeholder photos into the real R2
- * bucket and record them in prisma/media-manifest.json.
+ * One-off: copy the demo seed's remote placeholder photos into the real
+ * object-storage bucket and record them in prisma/media-manifest.json.
  *
- *   tsx scripts/migrate-seed-images-to-r2.ts --dry-run
- *   tsx scripts/migrate-seed-images-to-r2.ts
+ *   tsx scripts/migrate-seed-images.ts --dry-run
+ *   tsx scripts/migrate-seed-images.ts
  *
  * The manifest is committed. The seed imports it, so a fresh machine can
  * re-seed without touching Unsplash or the bucket. Re-running this script
@@ -28,7 +28,7 @@ import {
   headObject,
   publicUrl,
   putObject,
-} from "../src/lib/r2";
+} from "../src/lib/storage";
 
 interface ManifestEntry {
   handle: string;

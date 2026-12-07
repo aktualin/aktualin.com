@@ -6,45 +6,62 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createHash } from "node:crypto";
 
-// Cloudflare R2 speaks the S3 API. One env var carries both the account
-// endpoint and the bucket name: https://<account>.r2.cloudflarestorage.com/<bucket>
+// Object storage speaks the S3 API. Supabase Storage is the current backend;
+// Cloudflare R2 is kept as a fallback so an older deployment can still boot
+// while the environment variables are being migrated.
+//
+// Supabase: https://<project-ref>.storage.supabase.co/storage/v1/s3
+// R2:       https://<account>.r2.cloudflarestorage.com/<bucket>
 
-function parseR2Config() {
-  const raw = process.env.CLOUDFLARE_S3_API;
-  if (!raw) throw new Error("CLOUDFLARE_S3_API is not set");
+function parseStorageConfig() {
+  const supabaseEndpoint = process.env.SUPABASE_S3_ENDPOINT;
+  const r2Endpoint = process.env.CLOUDFLARE_S3_API;
+  const raw = supabaseEndpoint ?? r2Endpoint;
+  if (!raw) throw new Error("SUPABASE_S3_ENDPOINT (or CLOUDFLARE_S3_API) is not set");
 
-  const publicBase = process.env.CLOUDFLARE_S3_CUSTOM_DOMAIN;
-  if (!publicBase) throw new Error("CLOUDFLARE_S3_CUSTOM_DOMAIN is not set");
-
-  const accessKeyId = process.env.CLOUDFLARE_S3_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY;
+  const accessKeyId =
+    process.env.SUPABASE_S3_ACCESS_KEY_ID ?? process.env.CLOUDFLARE_S3_ACCESS_KEY_ID;
+  const secretAccessKey =
+    process.env.SUPABASE_S3_SECRET_ACCESS_KEY ?? process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY;
   if (!accessKeyId || !secretAccessKey) {
-    throw new Error("CLOUDFLARE_S3_ACCESS_KEY_ID / CLOUDFLARE_S3_SECRET_ACCESS_KEY are not set");
+    throw new Error("Object storage access key / secret key are not set");
   }
 
   const url = new URL(raw);
-  const bucket = url.pathname.replace(/^\/+|\/+$/g, "");
-  if (!bucket) throw new Error("CLOUDFLARE_S3_API must end with the bucket name");
+  const bucket = supabaseEndpoint
+    ? process.env.SUPABASE_S3_BUCKET
+    : url.pathname.replace(/^\/+|\/+$/g, "");
+  if (!bucket) throw new Error("Object storage bucket is not configured");
+
+  // Supabase public objects live under /storage/v1/object/public/<bucket>.
+  // R2 uses the bucket's custom domain.
+  const publicBase = supabaseEndpoint
+    ? `${url.origin}/storage/v1/object/public/${bucket}`
+    : process.env.CLOUDFLARE_S3_CUSTOM_DOMAIN;
+  if (!publicBase) throw new Error("CLOUDFLARE_S3_CUSTOM_DOMAIN is not set");
 
   return {
-    endpoint: url.origin,
+    endpoint: url.origin + (supabaseEndpoint ? "/storage/v1/s3" : ""),
+    region: supabaseEndpoint
+      ? (process.env.SUPABASE_S3_REGION ?? "auto")
+      : "auto",
     bucket,
     publicBase: publicBase.replace(/\/+$/, ""),
     credentials: { accessKeyId, secretAccessKey },
   };
 }
 
-const config = parseR2Config();
+const config = parseStorageConfig();
 
 // A single client for the whole process, like the Prisma singleton.
 export const s3 = new S3Client({
-  region: "auto",
+  region: config.region,
   endpoint: config.endpoint,
   forcePathStyle: true,
   credentials: config.credentials,
 });
 
-export const R2_BUCKET = config.bucket;
+export const STORAGE_BUCKET = config.bucket;
 
 export function publicUrl(storageKey: string) {
   return `${config.publicBase}/${storageKey.replace(/^\/+/, "")}`;
@@ -65,7 +82,7 @@ export async function putObject({
 }) {
   await s3.send(
     new PutObjectCommand({
-      Bucket: R2_BUCKET,
+      Bucket: STORAGE_BUCKET,
       Key: key,
       Body: body,
       ContentType: contentType,
@@ -77,14 +94,15 @@ export async function putObject({
 
 export async function headObject(key: string) {
   try {
-    return await s3.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }));
+    return await s3.send(new HeadObjectCommand({ Bucket: STORAGE_BUCKET, Key: key }));
   } catch {
     return null;
   }
 }
 
 // Video never travels through a Route Handler (Next caps request bodies at a
-// few MB). The browser PUTs straight to R2 with this short-lived signature.
+// few MB). The browser PUTs straight to the bucket with this short-lived
+// signature.
 export async function presignPut({
   key,
   contentType,
@@ -97,7 +115,7 @@ export async function presignPut({
   return getSignedUrl(
     s3,
     new PutObjectCommand({
-      Bucket: R2_BUCKET,
+      Bucket: STORAGE_BUCKET,
       Key: key,
       ContentType: contentType,
       CacheControl: IMMUTABLE_CACHE_CONTROL,

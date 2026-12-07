@@ -17,12 +17,13 @@ import {
 } from "@/components/ui/table";
 import { DeleteButton } from "../components/delete-button";
 import { AdminHeader } from "../components/admin-shell";
-import { deleteUserAction } from "./actions";
+import { deleteUserAction, unlinkVercelAction } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Administrator",
   WRITER: "Penulis",
   REVIEWER: "Peninjau",
+  CUSTOMER: "Pembaca",
 };
 
 const ERRORS: Record<string, string> = {
@@ -31,11 +32,17 @@ const ERRORS: Record<string, string> = {
   deactivated: "Akun punya artikel, jadi dinonaktifkan alih-alih dihapus.",
 };
 
+const NOTICES: Record<string, string> = {
+  saved: "Pengguna disimpan.",
+  unlinked: "Tautan Vercel dilepas. Login berikutnya akan menautkan ulang lewat email.",
+};
+
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   await connection();
   await requireRole("ADMIN");
-  const { error } = await searchParams;
+  const { error, saved, unlinked } = await searchParams;
   const errorKey = Array.isArray(error) ? error[0] : error;
+  const noticeKey = saved ? "saved" : unlinked ? "unlinked" : null;
 
   const users = await prisma.user.findMany({
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
@@ -45,7 +52,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       email: true,
       role: true,
       isActive: true,
-      passwordHash: true,
+      vercelUserId: true,
       _count: { select: { articles: true } },
     },
   });
@@ -65,6 +72,12 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       {errorKey && ERRORS[errorKey] && (
         <p role="alert" className="mb-4 rounded-lg border border-brand/30 bg-brand/5 px-4 py-2 text-sm font-medium text-brand">
           {ERRORS[errorKey]}
+        </p>
+      )}
+
+      {noticeKey && NOTICES[noticeKey] && (
+        <p role="status" className="mb-4 rounded-lg border border-line bg-surface-muted px-4 py-2 text-sm font-medium text-ink">
+          {NOTICES[noticeKey]}
         </p>
       )}
 
@@ -95,16 +108,28 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                     <Badge variant={user.isActive ? "default" : "secondary"}>
                       {user.isActive ? "Aktif" : "Nonaktif"}
                     </Badge>
-                    {!user.passwordHash && <Badge variant="secondary">Tanpa sandi</Badge>}
+                    <Badge variant={user.vercelUserId ? "outline" : "secondary"}>
+                      {user.vercelUserId ? "Tertaut Vercel" : "Belum tertaut"}
+                    </Badge>
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
-                  <DeleteButton
-                    action={deleteUserAction}
-                    id={user.id}
-                    title={`Hapus "${user.name}"?`}
-                    description="Akun yang punya artikel akan dinonaktifkan, bukan dihapus."
-                  />
+                  <div className="flex items-center justify-end gap-2">
+                    {user.vercelUserId && (
+                      <form action={unlinkVercelAction}>
+                        <input type="hidden" name="id" value={user.id} />
+                        <Button type="submit" variant="outline" size="sm">
+                          Lepas tautan
+                        </Button>
+                      </form>
+                    )}
+                    <DeleteButton
+                      action={deleteUserAction}
+                      id={user.id}
+                      title={`Hapus "${user.name}"?`}
+                      description="Akun yang punya artikel akan dinonaktifkan, bukan dihapus."
+                    />
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

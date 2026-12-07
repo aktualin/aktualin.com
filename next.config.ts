@@ -7,10 +7,9 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   images: {
     remotePatterns: [
-      // Cloudflare R2 public bucket / custom domain for uploaded media.
-      { protocol: "https", hostname: "content.aktualin.com" },
-      { protocol: "https", hostname: "**.r2.cloudflarestorage.com" },
-      { protocol: "https", hostname: "**.r2.dev" },
+      // Supabase Storage public objects (current media backend).
+      { protocol: "https", hostname: "**.storage.supabase.co" },
+      { protocol: "https", hostname: "**.supabase.co" },
       // YouTube video facades (poster frames) rendered in article bodies.
       { protocol: "https", hostname: "i.ytimg.com" },
     ],

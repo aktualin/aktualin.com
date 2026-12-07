@@ -73,6 +73,7 @@ const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Administrator",
   WRITER: "Penulis",
   REVIEWER: "Peninjau",
+  CUSTOMER: "Pembaca",
 };
 
 export function AdminShell({

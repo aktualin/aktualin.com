@@ -8,6 +8,8 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // Migrate runs over the session-mode pooler (DIRECT_URL); the app runtime
+    // talks to the transaction-mode pooler (DATABASE_URL) via the pg adapter.
+    url: env("DIRECT_URL"),
   },
 });

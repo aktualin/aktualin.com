@@ -8,7 +8,7 @@ import {
 } from "@/lib/auth/token";
 import { rotateRefreshToken } from "@/lib/auth/refresh";
 
-// The gate AND the refresh point for the admin area.
+// The gate AND the refresh point for the signed-in areas.
 //
 // A valid access token passes straight through. An expired one is transparently
 // re-minted from the refresh token here — the one place that can both read the
@@ -19,12 +19,21 @@ import { rotateRefreshToken } from "@/lib/auth/refresh";
 
 const isProd = process.env.NODE_ENV === "production";
 
+const PUBLIC_PATHS = new Set(["/admin/login", "/users/signin"]);
+
+function signInPath(pathname: string) {
+  return pathname.startsWith("/users") ? "/users/signin" : "/admin/login";
+}
+
 function clearAndRedirect(request: NextRequest) {
-  const login = new URL("/admin/login", request.url);
   const { pathname } = request.nextUrl;
-  if (pathname !== "/admin") login.searchParams.set("next", pathname);
+  const login = new URL(signInPath(pathname), request.url);
+  if (pathname !== "/admin" && pathname !== "/users") {
+    login.searchParams.set("next", pathname);
+  }
   const res = NextResponse.redirect(login);
   res.cookies.delete(SESSION_COOKIE);
+  res.cookies.delete({ name: REFRESH_COOKIE, path: "/" });
   res.cookies.delete({ name: REFRESH_COOKIE, path: "/admin" });
   return res;
 }
@@ -32,8 +41,8 @@ function clearAndRedirect(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // The login page and the logout action must stay reachable without a session.
-  if (pathname === "/admin/login") return NextResponse.next();
+  // The sign-in pages must stay reachable without a session.
+  if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
 
   const access = request.cookies.get(SESSION_COOKIE)?.value;
   if (access && (await verifyAccessToken(access))) {
@@ -62,12 +71,12 @@ export async function proxy(request: NextRequest) {
     httpOnly: true,
     secure: isProd,
     sameSite: "lax",
-    path: "/admin",
+    path: "/",
     maxAge: REFRESH_MAX_AGE_SECONDS,
   });
   return res;
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/users/:path*"],
 };

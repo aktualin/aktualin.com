@@ -112,7 +112,7 @@ export function MediaUploader() {
       </Label>
       <p className="mt-1 text-xs text-ink-muted">
         Gambar (JPEG/PNG/WebP, maks 10 MB) diubah ke WebP 1600px. Video MP4/WebM
-        (maks 200 MB) diunggah langsung ke R2.
+        (maks 200 MB) diunggah langsung ke Supabase Storage.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Input

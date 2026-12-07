@@ -63,7 +63,7 @@ export async function deleteMediaAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
-  // The object left in R2 is deliberate: deleting bytes is irreversible and a
+  // The object left in Supabase Storage is deliberate: deleting bytes is irreversible and a
   // mistaken delete here should be recoverable by re-creating the row.
   await prisma.mediaAsset.delete({ where: { id } }).catch(() => null);
   refreshMedia();

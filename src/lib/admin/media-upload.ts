@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
-import { buildStorageKey, contentHash, putObject } from "@/lib/r2";
+import { buildStorageKey, contentHash, putObject } from "@/lib/storage";
 
 // Shared by the upload Route Handlers: image bytes get re-encoded here, video
 // bytes never travel through the server. Handles are derived from the filename
