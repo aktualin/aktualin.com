@@ -155,7 +155,7 @@ export async function deleteArticleAction(formData: FormData) {
 
   await prisma.article.delete({ where: { id } });
   refreshArticle({ id, slug: article.slug });
-  redirect("/admin");
+  redirect("/admin/articles");
 }
 
 export async function previewArticleAction(content: string) {

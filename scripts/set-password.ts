@@ -109,6 +109,13 @@ async function main() {
     },
   });
 
+  // Bumping sessionVersion kills outstanding access tokens; revoking the refresh
+  // rows stops them being silently re-minted.
+  await prisma.refreshToken.updateMany({
+    where: { userId: user.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+
   console.log(`Kata sandi diatur untuk ${user.name} <${user.email}>. Sesi lama dicabut.`);
 }
 

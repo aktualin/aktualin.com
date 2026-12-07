@@ -63,6 +63,12 @@ export function refreshTaxonomy() {
   updateTag(tags.topics);
 }
 
+// A user's name and byline show on article cards and detail pages, so an author
+// edit must drop the article caches too.
+export function refreshArticles() {
+  updateTag(tags.articles);
+}
+
 export function refreshSettings() {
   updateTag(tags.strings);
   updateTag(tags.links);

@@ -1,0 +1,60 @@
+import { connection } from "next/server";
+
+export const instant = false;
+
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/auth/dal";
+import { AdminHeader } from "../../components/admin-shell";
+import { UserForm } from "../user-form";
+
+export default async function EditUserPage({ params }: PageProps<"/admin/users/[id]">) {
+  await connection();
+  await requireRole("ADMIN");
+  const { id } = await params;
+
+  const [user, images] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        title: true,
+        bio: true,
+        role: true,
+        avatarId: true,
+        isActive: true,
+      },
+    }),
+    prisma.mediaAsset.findMany({
+      where: { kind: "IMAGE" },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, handle: true, alt: true },
+    }),
+  ]);
+
+  if (!user) notFound();
+  if (user.role !== "ADMIN" && user.role !== "WRITER" && user.role !== "REVIEWER") notFound();
+
+  return (
+    <div className="max-w-2xl">
+      <AdminHeader title="Ubah pengguna" description={user.email} />
+      <div className="rounded-xl border border-line bg-surface p-6">
+        <UserForm
+          values={{
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            title: user.title ?? "",
+            bio: user.bio ?? "",
+            role: user.role as "ADMIN" | "WRITER" | "REVIEWER",
+            avatarId: user.avatarId,
+            isActive: user.isActive,
+          }}
+          images={images.map((i) => ({ id: i.id, label: i.alt?.trim() ? `${i.alt} · ${i.handle}` : i.handle }))}
+        />
+      </div>
+    </div>
+  );
+}

@@ -68,8 +68,31 @@ model User {
   reviewedArticles Article[]    @relation("ArticleReviewer")
   avatar           MediaAsset?  @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
   uploads          MediaAsset[] @relation("MediaUploader")
+  refreshTokens    RefreshToken[]
 
   @@index([role])
+}
+
+// Opaque, rotating refresh tokens. The short-lived access JWT is stateless and
+// verified without a database hit; this table is the durable half that can be
+// revoked. Only a SHA-256 of the secret is stored, so a database leak cannot be
+// replayed. On each use the row is revoked and `replacedById` points at its
+// successor, which lets us detect reuse of an already-rotated token (theft) and
+// burn the whole chain.
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Category {

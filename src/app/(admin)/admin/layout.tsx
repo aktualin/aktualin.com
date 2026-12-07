@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { AdminNav } from "./components/admin-nav";
+import { AdminShell } from "./components/admin-shell";
 
 // The panel is entirely request-dependent and has no reader-facing shell worth
 // prerendering, so let these segments block on the session read instead of
@@ -23,9 +23,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const user = await getCurrentUser();
 
   return (
-    <div className="min-h-screen bg-surface-muted">
-      <AdminNav name={user.name} role={user.role} />
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
-    </div>
+    <AdminShell name={user.name} email={user.email} role={user.role}>
+      {children}
+    </AdminShell>
   );
 }

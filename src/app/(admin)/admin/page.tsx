@@ -1,32 +1,16 @@
 import { connection } from "next/server";
 
-// Sibling navigations between admin pages are still validated, so each page
-// opts out individually; the layout flag only covers entering the panel.
 export const instant = false;
+
 import Link from "next/link";
+import { Newspaper, FileEdit, Image as ImageIcon, Tags, FolderTree, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
 import type { ArticleStatus } from "@/generated/prisma/enums";
-
-const STATUSES: { value: ArticleStatus | "ALL"; label: string }[] = [
-  { value: "ALL", label: "Semua" },
-  { value: "DRAFT", label: "Draf" },
-  { value: "IN_REVIEW", label: "Ditinjau" },
-  { value: "PUBLISHED", label: "Terbit" },
-  { value: "ARCHIVED", label: "Arsip" },
-];
+import { AdminHeader } from "./components/admin-shell";
 
 const STATUS_LABEL: Record<ArticleStatus, string> = {
   DRAFT: "Draf",
@@ -35,140 +19,115 @@ const STATUS_LABEL: Record<ArticleStatus, string> = {
   ARCHIVED: "Arsip",
 };
 
-export default async function AdminArticlesPage({
-  searchParams,
-}: PageProps<"/admin">) {
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  href,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: number | string;
+  href: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group rounded-xl border border-line bg-surface p-5 transition-colors hover:border-ink"
+    >
+      <div className="flex items-center gap-2 text-ink-muted">
+        <Icon className="size-4" />
+        <span className="text-sm font-medium">{label}</span>
+      </div>
+      <p className="mt-3 text-3xl font-bold tracking-tight text-ink">{value}</p>
+    </Link>
+  );
+}
+
+export default async function AdminDashboardPage() {
   await connection();
   const user = await getCurrentUser();
-  const { status, q } = await searchParams;
-  const statusFilter = (Array.isArray(status) ? status[0] : status) ?? "ALL";
-  const query = (Array.isArray(q) ? q[0] : q ?? "").trim();
 
-  const articles = await prisma.article.findMany({
-    where: {
-      ...(statusFilter !== "ALL" ? { status: statusFilter as ArticleStatus } : {}),
-      ...(query
-        ? {
-            OR: [
-              { title: { contains: query, mode: "insensitive" } },
-              { slug: { contains: query, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 100,
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      status: true,
-      updatedAt: true,
-      publishedAt: true,
-      category: { select: { name: true } },
-      author: { select: { name: true } },
-    },
-  });
+  const [published, drafts, inReview, categories, topics, media, users, recent] =
+    await Promise.all([
+      prisma.article.count({ where: { status: "PUBLISHED" } }),
+      prisma.article.count({ where: { status: "DRAFT" } }),
+      prisma.article.count({ where: { status: "IN_REVIEW" } }),
+      prisma.category.count(),
+      prisma.topic.count(),
+      prisma.mediaAsset.count(),
+      prisma.user.count(),
+      prisma.article.findMany({
+        orderBy: { updatedAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          updatedAt: true,
+          author: { select: { name: true } },
+        },
+      }),
+    ]);
+
+  const isAdmin = user.role === "ADMIN";
+  const hour = new Date().getHours();
+  const greeting = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 19 ? "Selamat sore" : "Selamat malam";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Artikel</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            {articles.length} artikel · masuk sebagai {user.name}
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/admin/articles/new">Artikel baru</Link>
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <nav aria-label="Filter status" className="flex flex-wrap gap-1">
-          {STATUSES.map((item) => {
-            const active = statusFilter === item.value;
-            const params = new URLSearchParams();
-            if (item.value !== "ALL") params.set("status", item.value);
-            if (query) params.set("q", query);
-            const href = params.toString() ? `/admin?${params}` : "/admin";
-            return (
-              <Link
-                key={item.value}
-                href={href}
-                className={`rounded-md border px-3 py-1.5 text-sm font-semibold ${
-                  active
-                    ? "border-ink bg-ink text-white"
-                    : "border-line-strong bg-surface text-ink-soft hover:border-ink"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <form action="/admin" className="ml-auto flex items-center gap-2">
-          {statusFilter !== "ALL" && <input type="hidden" name="status" value={statusFilter} />}
-          <Input
-            type="search"
-            name="q"
-            defaultValue={query}
-            placeholder="Cari judul atau slug…"
-            className="w-56"
-            aria-label="Cari artikel"
-          />
-          <Button type="submit" variant="outline">
-            Cari
+    <div>
+      <AdminHeader
+        title={`${greeting}, ${user.name.split(" ")[0]}`}
+        description="Ringkasan isi situs dan apa yang terbaru."
+        action={
+          <Button asChild>
+            <Link href="/admin/articles/new">Artikel baru</Link>
           </Button>
-        </form>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <Stat icon={Newspaper} label="Terbit" value={published} href="/admin/articles?status=PUBLISHED" />
+        <Stat icon={FileEdit} label="Draf" value={drafts} href="/admin/articles?status=DRAFT" />
+        <Stat icon={FileEdit} label="Ditinjau" value={inReview} href="/admin/articles?status=IN_REVIEW" />
+        <Stat icon={ImageIcon} label="Media" value={media} href="/admin/media" />
+        {isAdmin && (
+          <>
+            <Stat icon={FolderTree} label="Kategori" value={categories} href="/admin/categories" />
+            <Stat icon={Tags} label="Topik" value={topics} href="/admin/topics" />
+            <Stat icon={Users} label="Pengguna" value={users} href="/admin/users" />
+          </>
+        )}
       </div>
 
-      <div className="rounded-xl border border-line bg-surface">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Judul</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Kategori</TableHead>
-              <TableHead>Penulis</TableHead>
-              <TableHead>Diperbarui</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {articles.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="py-10 text-center text-ink-muted">
-                  Tidak ada artikel untuk filter ini.
-                </TableCell>
-              </TableRow>
-            )}
-            {articles.map((article) => (
-              <TableRow key={article.id}>
-                <TableCell>
-                  <Link
-                    href={`/admin/articles/${article.id}`}
-                    className="font-semibold hover:text-brand"
-                  >
-                    {article.title}
-                  </Link>
-                  <div className="mt-0.5 font-mono text-xs text-ink-muted">/{article.slug}</div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={article.status === "PUBLISHED" ? "default" : "secondary"}>
-                    {STATUS_LABEL[article.status]}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-ink-soft">{article.category.name}</TableCell>
-                <TableCell className="text-ink-soft">{article.author.name}</TableCell>
-                <TableCell className="whitespace-nowrap text-ink-muted">
-                  {formatDateTime((article.publishedAt ?? article.updatedAt).toISOString())}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <section className="mt-8">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-bold tracking-tight text-ink">Baru diperbarui</h2>
+          <Link href="/admin/articles" className="text-sm font-semibold text-brand hover:text-brand-dark">
+            Semua artikel
+          </Link>
+        </div>
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          {recent.map((article) => (
+            <li key={article.id}>
+              <Link
+                href={`/admin/articles/${article.id}`}
+                className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-surface-muted"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-ink">{article.title}</span>
+                  <span className="text-xs text-ink-muted">
+                    {article.author.name} · {formatDateTime(article.updatedAt.toISOString())}
+                  </span>
+                </span>
+                <Badge variant={article.status === "PUBLISHED" ? "default" : "secondary"}>
+                  {STATUS_LABEL[article.status]}
+                </Badge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
