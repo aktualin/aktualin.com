@@ -2,8 +2,24 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { NavigationItem } from "@/lib/content";
+import { StoryCard } from "@/app/components/story-card";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 function AktualinLogo() {
   return (
@@ -13,6 +29,16 @@ function AktualinLogo() {
       </span>
     </Link>
   );
+}
+
+function navItemClass(active: boolean) {
+  return `relative flex h-12 items-center px-3 text-sm font-semibold transition-colors ${
+    active ? "text-brand" : "text-ink-soft hover:text-ink"
+  }`;
+}
+
+function ActiveRule() {
+  return <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />;
 }
 
 function SearchForm({
@@ -60,7 +86,6 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const detailsRefs = useRef<Record<string, HTMLDetailsElement | null>>({});
 
   // Close the overlays whenever the route changes.
   useEffect(() => {
@@ -76,25 +101,67 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
       {/* Masthead */}
       <div className="bg-masthead text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-expanded={menuOpen}
-            aria-label="Buka menu"
-            className="flex h-9 w-9 items-center justify-center lg:hidden"
-          >
-            <span className="relative block h-4 w-5">
-              <span className="absolute left-0 top-0 h-0.5 w-full bg-white" />
-              <span className="absolute left-0 top-[7px] h-0.5 w-full bg-white" />
-              <span className="absolute left-0 top-[14px] h-0.5 w-full bg-white" />
-            </span>
-          </button>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                aria-label="Buka menu"
+                className="flex h-9 w-9 items-center justify-center rounded-md -ml-2 lg:hidden"
+              >
+                <span className="relative block h-4 w-5">
+                  <span className="absolute left-0 top-0 h-0.5 w-full bg-white" />
+                  <span className="absolute left-0 top-[7px] h-0.5 w-full bg-white" />
+                  <span className="absolute left-0 top-[14px] h-0.5 w-full bg-white" />
+                </span>
+              </button>
+            </SheetTrigger>
+            <SheetContent side="left" className="bg-surface text-ink">
+              <SheetHeader>
+                <SheetTitle className="text-left">
+                  <span className="font-serif text-xl font-bold">Aktualin<span className="text-brand">.</span></span>
+                </SheetTitle>
+              </SheetHeader>
+              <div className="px-4 pb-6">
+                <SearchForm onSubmitted={() => setMenuOpen(false)} />
+                <ul className="mt-4">
+                  <li className="border-b border-line">
+                    <Link href="/" className="block py-3 text-sm font-bold">
+                      Beranda
+                    </Link>
+                  </li>
+                  {navigation.map((item) => (
+                    <li key={item.slug} className="border-b border-line">
+                      <Link href={`/${item.slug}`} className="block py-3 text-sm font-bold">
+                        {item.name}
+                      </Link>
+                      {item.children.length > 0 && (
+                        <ul className="pb-2 pl-4">
+                          {item.children.map((child) => (
+                            <li key={child.slug}>
+                              <Link href={`/${child.slug}`} className="block py-2 text-sm text-ink-soft">
+                                {child.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                  <li>
+                    <Link href="/topik" className="block py-3 text-sm font-bold">
+                      Topik
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            </SheetContent>
+          </Sheet>
 
           <AktualinLogo />
 
           <div className="ml-auto flex items-center gap-2">
             <Link
-              href="/topik/masa-depan"
+              href="/topik"
               className="hidden text-sm font-semibold text-white/80 hover:text-white sm:block"
             >
               Topik
@@ -116,124 +183,93 @@ export function SiteHeader({ navigation }: { navigation: NavigationItem[] }) {
         </div>
       </div>
 
-      {/* Primary navigation (desktop) */}
-      <nav aria-label="Kategori utama" className="hidden border-b border-line bg-surface lg:block">
-        <ul className="mx-auto flex max-w-6xl items-stretch gap-1 px-4">
-          <li>
-            <Link
-              href="/"
-              className={`relative flex h-12 items-center px-3 text-sm font-semibold transition-colors ${
-                pathname === "/" ? "text-brand" : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              Beranda
-              {pathname === "/" && (
-                <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />
-              )}
-            </Link>
-          </li>
+      {/* Primary navigation (desktop) — sections with children open a mega panel */}
+      <NavigationMenu
+        aria-label="Kategori utama"
+        delayDuration={120}
+        className="mx-auto hidden w-full max-w-6xl justify-start border-b border-line bg-surface px-4 lg:flex"
+      >
+        <NavigationMenuList className="justify-start gap-1">
+          <NavigationMenuItem>
+            <NavigationMenuLink asChild>
+              <Link href="/" className={navItemClass(pathname === "/")}>
+                Beranda
+                {pathname === "/" && <ActiveRule />}
+              </Link>
+            </NavigationMenuLink>
+          </NavigationMenuItem>
+
           {navigation.map((item) => {
             const active = isActive(item.slug);
+            const hasPanel = item.children.length > 0 || item.featured.length > 0;
+
             return (
-              <li
-                key={item.slug}
-                className="group relative"
-                onMouseLeave={() => {
-                  const node = detailsRefs.current[item.slug];
-                  if (node) node.open = false;
-                }}
-              >
-                {item.children.length > 0 ? (
-                  <details ref={(node) => { detailsRefs.current[item.slug] = node; }} className="h-full">
-                    <summary
-                      className={`relative flex h-12 cursor-pointer list-none items-center px-3 text-sm font-semibold transition-colors ${
-                        active ? "text-brand" : "text-ink-soft hover:text-ink"
-                      }`}
-                    >
+              <NavigationMenuItem key={item.slug}>
+                {hasPanel ? (
+                  <>
+                    <NavigationMenuTrigger className={navItemClass(active)}>
                       {item.name}
-                      {active && (
-                        <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />
-                      )}
-                    </summary>
-                    <ul className="absolute left-0 top-full z-50 min-w-[210px] overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg shadow-ink/5">
-                      <li>
-                        <Link
-                          href={`/${item.slug}`}
-                          className="block px-4 py-2 text-sm font-semibold hover:bg-surface-muted hover:text-brand"
-                        >
-                          Semua {item.name}
-                        </Link>
-                      </li>
-                      {item.children.map((child) => (
-                        <li key={child.slug}>
+                      {active && <ActiveRule />}
+                    </NavigationMenuTrigger>
+                    <NavigationMenuContent className="p-0">
+                      <div className="grid w-[min(72rem,90vw)] grid-cols-[15rem_1fr] gap-8 p-6">
+                        <div>
                           <Link
-                            href={`/${child.slug}`}
-                            className="block px-4 py-2 text-sm text-ink-soft hover:bg-surface-muted hover:text-brand"
+                            href={`/${item.slug}`}
+                            className="headline text-lg story-link"
                           >
-                            {child.name}
+                            Semua {item.name}
                           </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
+                          <span className="section-rule mt-2" aria-hidden />
+                          {item.description && (
+                            <p className="mt-3 text-sm leading-6 text-ink-muted">{item.description}</p>
+                          )}
+                          {item.children.length > 0 && (
+                            <ul className="mt-4 space-y-2">
+                              {item.children.map((child) => (
+                                <li key={child.slug}>
+                                  <NavigationMenuLink asChild>
+                                    <Link
+                                      href={`/${child.slug}`}
+                                      className="text-sm text-ink-soft hover:text-brand"
+                                    >
+                                      {child.name}
+                                    </Link>
+                                  </NavigationMenuLink>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        {item.featured.length > 0 && (
+                          <div className="grid grid-cols-3 gap-6 border-l border-line pl-8">
+                            {item.featured.map((article) => (
+                              <StoryCard key={article.id} article={article} variant="compact" />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </NavigationMenuContent>
+                  </>
                 ) : (
-                  <Link
-                    href={`/${item.slug}`}
-                    className={`relative flex h-12 items-center px-3 text-sm font-semibold transition-colors ${
-                      active ? "text-brand" : "text-ink-soft hover:text-ink"
-                    }`}
-                  >
-                    {item.name}
-                    {active && (
-                      <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />
-                    )}
-                  </Link>
+                  <NavigationMenuLink asChild>
+                    <Link href={`/${item.slug}`} className={navItemClass(active)}>
+                      {item.name}
+                      {active && <ActiveRule />}
+                    </Link>
+                  </NavigationMenuLink>
                 )}
-              </li>
+              </NavigationMenuItem>
             );
           })}
-        </ul>
-      </nav>
+        </NavigationMenuList>
+      </NavigationMenu>
 
       {/* Search dropdown */}
       {searchOpen && (
         <div className="border-b border-line bg-surface-muted">
           <div className="mx-auto max-w-3xl px-4 py-4">
             <SearchForm autoFocus onSubmitted={() => setSearchOpen(false)} />
-          </div>
-        </div>
-      )}
-
-      {/* Mobile menu */}
-      {menuOpen && (
-        <div className="border-b border-line bg-surface lg:hidden">
-          <div className="mx-auto max-w-6xl px-4 py-4">
-            <SearchForm onSubmitted={() => setMenuOpen(false)} />
-            <ul className="mt-4">
-              <li className="border-b border-line">
-                <Link href="/" className="block py-3 text-sm font-bold">
-                  Beranda
-                </Link>
-              </li>
-              {navigation.map((item) => (
-                <li key={item.slug} className="border-b border-line">
-                  <Link href={`/${item.slug}`} className="block py-3 text-sm font-bold">
-                    {item.name}
-                  </Link>
-                  {item.children.length > 0 && (
-                    <ul className="pb-2 pl-4">
-                      {item.children.map((child) => (
-                        <li key={child.slug}>
-                          <Link href={`/${child.slug}`} className="block py-2 text-sm text-ink-soft">
-                            {child.name}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       )}

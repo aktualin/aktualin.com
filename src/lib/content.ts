@@ -44,7 +44,12 @@ export interface ArticleDetail extends ArticleCard {
 export interface NavigationItem {
   slug: string;
   name: string;
+  description: string | null;
   children: { slug: string; name: string }[];
+  // Latest headlines for this section, shown inside the mega menu. A dropdown
+  // without them is just a styled list of links; the headlines are the reason
+  // the panel is worth opening.
+  featured: ArticleCard[];
 }
 
 export interface TopicSummary {
@@ -127,15 +132,26 @@ export async function getNavigation(): Promise<NavigationItem[]> {
     select: {
       slug: true,
       name: true,
+      description: true,
       children: {
         where: { isActive: true },
         orderBy: { order: "asc" },
         select: { slug: true, name: true },
       },
+      articles: {
+        where: publishedWhere(),
+        orderBy: { publishedAt: "desc" },
+        take: 3,
+        select: cardSelect,
+      },
     },
   });
 
-  return categories;
+  const now = Date.now();
+  return categories.map(({ articles, ...category }) => ({
+    ...category,
+    featured: articles.map((row) => toCard(row, now)),
+  }));
 }
 
 export async function getFeaturedTopics(limit = 3): Promise<TopicSummary[]> {
