@@ -13,14 +13,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Aktualin Media",
-  description: "Generated next app with the new app directory structure.",
+  title: {
+    default: "Aktualin — Berita Terkini Indonesia dan Dunia",
+    template: "%s — Aktualin",
+  },
+  description:
+    "Aktualin menyajikan berita terbaru seputar politik, dunia, olahraga, bisnis, teknologi, hiburan, budaya, dan gaya hidup.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>

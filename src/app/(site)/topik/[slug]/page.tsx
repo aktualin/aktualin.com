@@ -1,0 +1,93 @@
+import { Suspense } from "react";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { getArticlesByTopic, getTopic, getTopicSlugs } from "@/lib/content";
+import { StoryCard } from "@/app/components/story-card";
+
+export async function generateStaticParams() {
+  const slugs = await getTopicSlugs();
+  return slugs.map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/topik/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const topic = await getTopic(slug);
+  if (!topic) return { title: "Topik tidak ditemukan" };
+  return {
+    title: topic.name,
+    description: topic.description ?? topic.tagline ?? undefined,
+  };
+}
+
+async function TopicContent({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const topic = await getTopic(slug);
+  if (!topic) notFound();
+
+  const articles = await getArticlesByTopic(slug, 13);
+  const [lead, ...rest] = articles;
+
+  return (
+    <>
+      <header
+        className="relative overflow-hidden px-4 py-16 text-white sm:py-24"
+        style={{ backgroundColor: topic.accentColor }}
+      >
+        {topic.heroImageUrl && (
+          <Image
+            src={topic.heroImageUrl}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover opacity-30"
+          />
+        )}
+        <div className="relative mx-auto max-w-6xl">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-white/80">
+            Topik Aktualin
+          </p>
+          <h1 className="headline mt-3 text-4xl sm:text-5xl">{topic.name}</h1>
+          {topic.tagline && (
+            <p className="mt-3 max-w-2xl text-lg text-white/90">{topic.tagline}</p>
+          )}
+          {topic.description && (
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-white/80">{topic.description}</p>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-6xl px-4 py-8">
+        {articles.length === 0 ? (
+          <p className="py-16 text-center text-ink-muted">Belum ada artikel pada topik ini.</p>
+        ) : (
+          <>
+            {lead && (
+              <div className="border-b border-line pb-8">
+                <StoryCard article={lead} variant="lead" priority />
+              </div>
+            )}
+            <div className="mt-8 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              {rest.map((article) => (
+                <StoryCard key={article.id} article={article} variant="standard" />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+export default function TopicPage({ params }: PageProps<"/topik/[slug]">) {
+  return (
+    <main>
+      <Suspense fallback={<div className="h-screen" />}>
+        <TopicContent params={params} />
+      </Suspense>
+    </main>
+  );
+}

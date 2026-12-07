@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aktualin
 
-## Getting Started
+Portal berita bergaya BBC — frontend dibangun dengan **Next.js 16 (App Router)**,
+**React 19**, **Tailwind CSS 4**, dan **Prisma ORM 7 + PostgreSQL**.
 
-First, run the development server:
+Semua konten (kategori, topik, artikel, gambar, penulis) **dinamis dari database**.
+Hanya tata letak komponen yang di-hardcode di kode.
+
+## Menjalankan secara lokal
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Siapkan `.env` dari contoh lalu arahkan `DATABASE_URL` ke PostgreSQL Anda:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cp .env.example .env
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Terapkan skema dan isi data contoh:
 
-## Learn More
+```bash
+npx prisma migrate dev     # buat/terapkan migrasi + generate client
+npx prisma db seed         # isi kategori, topik, artikel, gambar contoh
+```
 
-To learn more about Next.js, take a look at the following resources:
+Jalankan server pengembangan:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run dev                # http://localhost:3000
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+> **Catatan build:** `next build` harus berjalan dengan `NODE_ENV=production`.
+> Jika shell Anda menetapkan `NODE_ENV=development`, jalankan
+> `NODE_ENV=production npm run build`.
 
-## Deploy on Vercel
+## Arsitektur data
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+prisma/schema.prisma        Skema DB: User (role ADMIN/WRITER/REVIEWER),
+                            Category (hierarkis), Topic, Article,
+                            ArticleImage (galeri multi-gambar), ArticleBlock.
+prisma/seed.ts              Data contoh berbahasa Indonesia (fiktif).
+src/lib/prisma.ts           Singleton Prisma Client (driver adapter pg).
+src/lib/content.ts          Satu-satunya lapisan query. Semua halaman &
+                            route handler membaca dari sini. Memakai
+                            `use cache` + `cacheLife` (Cache Components).
+src/app/api/*               Route handler HTTP (kontrak untuk admin panel /
+                            klien lain): articles, categories, most-read,
+                            topics, search.
+src/app/(site)/*            Halaman publik: beranda, /[category],
+                            /artikel/[slug], /topik/[slug], /cari.
+src/app/components/*        Komponen UI (header, footer, kartu berita, dll).
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Gambar artikel bisa **lebih dari satu**: satu sampul (`isCover`) plus galeri
+yang disisipkan ke dalam isi artikel lewat `ArticleBlock` bertipe `IMAGE`.
+
+## Rencana lanjutan (belum dibangun)
+
+- **Halaman admin** `/admin` untuk pengelolaan konten dengan alur editorial
+  berbasis role: `ADMIN`, `WRITER`, `REVIEWER` (enum `UserRole` sudah ada di skema).
+- **Upload gambar ke Cloudflare R2** (S3-compatible). Variabel sudah
+  disiapkan di `.env.example` (`R2_*`); `ArticleImage.storageKey` menyimpan
+  object key agar file bisa diganti/dihapus dari admin panel.
+- **Autentikasi** untuk admin panel.
