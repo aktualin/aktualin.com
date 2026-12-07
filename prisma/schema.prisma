@@ -1,0 +1,168 @@
+// Aktualin content schema.
+// Everything the newsroom publishes lives here — categories, topics, articles,
+// images and people. Only the page layout stays in code.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Permissions for the upcoming admin panel.
+enum UserRole {
+  ADMIN
+  WRITER
+  REVIEWER
+}
+
+// Editorial workflow: a writer drafts, a reviewer approves, then it publishes.
+enum ArticleStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum BlockType {
+  PARAGRAPH
+  HEADING
+  QUOTE
+  LIST
+  IMAGE
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  // Byline title shown to readers, e.g. "Koresponden Politik".
+  title        String?
+  bio          String?
+  avatarUrl    String?
+  role         UserRole  @default(WRITER)
+  passwordHash String?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  articles         Article[] @relation("ArticleAuthor")
+  reviewedArticles Article[] @relation("ArticleReviewer")
+
+  @@index([role])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  // Position in the main navigation.
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  // Sub-sections, e.g. Olahraga > Sepak Bola.
+  parentId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  articles Article[]
+
+  @@index([parentId])
+  @@index([order])
+}
+
+// Cross-category editorial collection with its own index page, and doubles as
+// the "related topics" tag on an article.
+model Topic {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  tagline      String?
+  description  String?
+  heroImageUrl String?
+  accentColor  String   @default("#0f172a")
+  isFeatured   Boolean  @default(false)
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  articles Article[] @relation("ArticleTopics")
+
+  @@index([order])
+}
+
+model Article {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  // Short label above the headline, BBC-style.
+  kicker      String?
+  summary     String
+  status      ArticleStatus @default(DRAFT)
+  isBreaking  Boolean       @default(false)
+  isFeatured  Boolean       @default(false)
+  isLive      Boolean       @default(false)
+  readMinutes Int           @default(3)
+  views       Int           @default(0)
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  categoryId String
+  authorId   String
+  reviewerId String?
+
+  category Category       @relation(fields: [categoryId], references: [id])
+  author   User           @relation("ArticleAuthor", fields: [authorId], references: [id])
+  reviewer User?          @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  images   ArticleImage[]
+  blocks   ArticleBlock[]
+  topics   Topic[]        @relation("ArticleTopics")
+
+  @@index([status, publishedAt])
+  @@index([categoryId, publishedAt])
+  @@index([authorId])
+}
+
+// An article can carry many images: one cover plus a gallery.
+model ArticleImage {
+  id        String  @id @default(cuid())
+  articleId String
+  url       String
+  // Object key in Cloudflare R2, kept so the admin panel can replace or delete
+  // the stored file later.
+  storageKey String?
+  alt       String
+  caption   String?
+  credit    String?
+  width     Int?
+  height    Int?
+  isCover   Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  article Article        @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  blocks  ArticleBlock[]
+
+  @@index([articleId, sortOrder])
+}
+
+// Article body as an ordered list of blocks, so the editor can mix text with
+// images from the gallery.
+model ArticleBlock {
+  id        String    @id @default(cuid())
+  articleId String
+  type      BlockType @default(PARAGRAPH)
+  text      String?
+  items     String[]  @default([])
+  imageId   String?
+  sortOrder Int       @default(0)
+
+  article Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  image   ArticleImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([articleId, sortOrder])
+}
