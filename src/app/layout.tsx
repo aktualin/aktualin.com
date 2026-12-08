@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import Script from "next/script";
 import { getStrings } from "@/lib/settings";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd, siteUrl } from "@/lib/seo";
 import "./globals.css";
@@ -86,6 +87,19 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(buildWebSiteJsonLd(strings)) }}
         />
         {children}
+        <Script
+          id="google-tag-manager-bootstrap"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          }}
+        />
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-KT3J5FDV"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
