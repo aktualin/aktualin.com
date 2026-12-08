@@ -27,6 +27,11 @@ const articleSchema = z.object({
   readMinutes: z.coerce.number().int().min(1).max(120),
   publishedAt: z.string().trim().optional(),
   coverId: z.string().trim().optional(),
+  seoTitle: z.string().trim().max(120).optional(),
+  seoDescription: z.string().trim().max(300).optional(),
+  seoKeywords: z.string().trim().optional(),
+  canonicalUrl: z.string().trim().optional(),
+  socialImageId: z.string().trim().optional(),
 });
 
 export interface ArticleFormState {
@@ -76,6 +81,11 @@ export async function saveArticleAction(
     readMinutes: formData.get("readMinutes") ?? 1,
     publishedAt: formData.get("publishedAt"),
     coverId: formData.get("coverId"),
+    seoTitle: formData.get("seoTitle") ?? undefined,
+    seoDescription: formData.get("seoDescription") ?? undefined,
+    seoKeywords: formData.get("seoKeywords") ?? undefined,
+    canonicalUrl: formData.get("canonicalUrl") ?? undefined,
+    socialImageId: formData.get("socialImageId") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -85,6 +95,7 @@ export async function saveArticleAction(
   const input = parsed.data;
   const topicIds = formData.getAll("topicIds").map(String).filter(Boolean);
   const contentText = markdownToPlainText(input.content);
+  const noIndex = formData.get("noIndex") === "on";
 
   // Publishing stamps a date the first time; re-saving a published article must
   // not silently move it to the top of the homepage.
@@ -106,6 +117,11 @@ export async function saveArticleAction(
     isBreaking: formData.get("isBreaking") === "on",
     isFeatured: formData.get("isFeatured") === "on",
     isLive: formData.get("isLive") === "on",
+    seoTitle: input.seoTitle || null,
+    seoDescription: input.seoDescription || null,
+    seoKeywords: input.seoKeywords || null,
+    canonicalUrl: input.canonicalUrl || null,
+    noIndex,
   };
 
   // Relations are written with connect/set rather than scalar ids, because
@@ -122,6 +138,9 @@ export async function saveArticleAction(
         category: { connect: { id: input.categoryId } },
         author: { connect: { id: input.authorId } },
         cover: input.coverId ? { connect: { id: input.coverId } } : { disconnect: true },
+        socialImage: input.socialImageId
+          ? { connect: { id: input.socialImageId } }
+          : { disconnect: true },
         topics: { set: topicIds.map((topicId) => ({ id: topicId })) },
       },
     });
@@ -134,6 +153,7 @@ export async function saveArticleAction(
         category: { connect: { id: input.categoryId } },
         author: { connect: { id: input.authorId } },
         cover: input.coverId ? { connect: { id: input.coverId } } : undefined,
+        socialImage: input.socialImageId ? { connect: { id: input.socialImageId } } : undefined,
         topics: { connect: topicIds.map((topicId) => ({ id: topicId })) },
       },
       select: { id: true },

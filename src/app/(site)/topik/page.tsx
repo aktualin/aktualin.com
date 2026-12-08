@@ -2,13 +2,34 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getAllTopics } from "@/lib/content";
 import { getStrings } from "@/lib/settings";
+import { buildDefaultSocialImage } from "@/lib/seo";
 import { TopicTeaser } from "@/app/components/topic-teaser";
 
 export async function generateMetadata(): Promise<Metadata> {
   const strings = await getStrings();
+  const defaultImage = buildDefaultSocialImage(strings);
   return {
     title: strings["topic.index.title"],
     description: strings["topic.index.metaDescription"],
+    keywords: [strings["topic.index.title"]],
+    alternates: { canonical: "/topik" },
+    robots: { index: true, follow: true },
+    openGraph: {
+      title: strings["topic.index.title"],
+      description: strings["topic.index.metaDescription"],
+      url: "/topik",
+      siteName: strings["seo.site.name"],
+      locale: "id_ID",
+      type: "website",
+      images: [defaultImage],
+    },
+    twitter: {
+      card: "summary",
+      site: strings["seo.twitter.handle"],
+      title: strings["topic.index.title"],
+      description: strings["topic.index.metaDescription"],
+      images: [defaultImage],
+    },
   };
 }
 

@@ -45,6 +45,12 @@ export default async function EditArticlePage({
       isBreaking: true,
       isFeatured: true,
       isLive: true,
+      seoTitle: true,
+      seoDescription: true,
+      seoKeywords: true,
+      canonicalUrl: true,
+      noIndex: true,
+      socialImageId: true,
       topics: { select: { id: true } },
     },
   });
@@ -79,6 +85,12 @@ export default async function EditArticlePage({
           isBreaking: article.isBreaking,
           isFeatured: article.isFeatured,
           isLive: article.isLive,
+          seoTitle: article.seoTitle ?? "",
+          seoDescription: article.seoDescription ?? "",
+          seoKeywords: article.seoKeywords ?? "",
+          canonicalUrl: article.canonicalUrl ?? "",
+          socialImageId: article.socialImageId ?? "",
+          noIndex: article.noIndex,
         }}
       />
 

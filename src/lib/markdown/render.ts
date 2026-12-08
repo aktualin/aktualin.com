@@ -62,6 +62,14 @@ export async function compileArticleBody(articleId: string, content: string): Pr
   return processMarkdown(content, await loadMedia(content));
 }
 
+export async function compilePageBody(pageId: string, content: string): Promise<Root> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(tags.page(pageId), tags.pages);
+
+  return processMarkdown(content, await loadMedia(content));
+}
+
 // The admin preview pane. Deliberately shares the exact processor above — a
 // preview that renders differently from the published page is worse than no
 // preview — but skips the cache, because a half-typed draft has no stable key.

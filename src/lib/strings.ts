@@ -23,9 +23,13 @@ export const STRING_DEFAULTS = {
     "Aktualin menyajikan berita terbaru seputar politik, dunia, olahraga, bisnis, teknologi, hiburan, budaya, dan gaya hidup.",
   "seo.site.name": "Aktualin",
   "seo.publisher.name": "Aktualin Media",
-  "seo.publisher.logoUrl": "https://aktualin.com/logo.png",
+  "seo.publisher.logoUrl": "/logo.png",
   "seo.twitter.handle": "@aktualin",
   "seo.news.publicationName": "Aktualin",
+  // Fallback social card (1.91:1) when a story has no cover or social image.
+  "seo.defaultImageUrl": "/og-default.png",
+  "seo.defaultKeywords":
+    "berita, berita terkini, indonesia, dunia, politik, olahraga, bisnis, teknologi, hiburan",
 
   "nav.home": "Beranda",
   "nav.search": "Cari",

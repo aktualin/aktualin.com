@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,78 +9,120 @@ import {
   FolderTree,
   Tags,
   Type,
+  FileText,
   Link2,
   Users,
   ExternalLink,
-  LogOut,
-  Menu,
-  X,
-  ChevronDown,
 } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { logoutAction } from "@/app/(admin)/admin/actions";
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppSidebar, type SidebarNavGroup } from "@/components/app-sidebar";
 
-type Role = "ADMIN" | "WRITER" | "REVIEWER" | string;
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  exact?: boolean;
-  adminOnly?: boolean;
-}
-
-interface NavGroup {
-  heading: string;
-  items: NavItem[];
-}
-
-const GROUPS: NavGroup[] = [
+const GROUPS: SidebarNavGroup[] = [
   {
     heading: "Redaksi",
     items: [
-      { href: "/admin", label: "Dasbor", icon: LayoutDashboard, exact: true },
-      { href: "/admin/articles", label: "Artikel", icon: Newspaper },
-      { href: "/admin/media", label: "Media", icon: ImageIcon },
+      { url: "/admin", title: "Dasbor", exact: true, icon: <LayoutDashboard /> },
+      {
+        url: "/admin/articles",
+        title: "Artikel",
+        icon: <Newspaper />,
+        items: [
+          { url: "/admin/articles", title: "Semua artikel" },
+          { url: "/admin/articles/new", title: "Artikel baru", exact: true },
+        ],
+      },
+      { url: "/admin/media", title: "Media", icon: <ImageIcon /> },
     ],
   },
   {
     heading: "Taksonomi",
     items: [
-      { href: "/admin/categories", label: "Kategori", icon: FolderTree, adminOnly: true },
-      { href: "/admin/topics", label: "Topik", icon: Tags, adminOnly: true },
+      {
+        url: "/admin/categories",
+        title: "Kategori",
+        icon: <FolderTree />,
+        adminOnly: true,
+        items: [
+          { url: "/admin/categories", title: "Semua kategori" },
+          { url: "/admin/categories/new", title: "Kategori baru", exact: true },
+        ],
+      },
+      {
+        url: "/admin/topics",
+        title: "Topik",
+        icon: <Tags />,
+        adminOnly: true,
+        items: [
+          { url: "/admin/topics", title: "Semua topik" },
+          { url: "/admin/topics/new", title: "Topik baru", exact: true },
+        ],
+      },
     ],
   },
   {
     heading: "Situs",
     items: [
-      { href: "/admin/strings", label: "Teks Situs", icon: Type, adminOnly: true },
-      { href: "/admin/links", label: "Tautan", icon: Link2, adminOnly: true },
-      { href: "/admin/users", label: "Pengguna", icon: Users, adminOnly: true },
+      {
+        url: "/admin/pages",
+        title: "Halaman",
+        icon: <FileText />,
+        adminOnly: true,
+        items: [
+          { url: "/admin/pages", title: "Semua halaman" },
+          { url: "/admin/pages/new", title: "Halaman baru", exact: true },
+        ],
+      },
+      { url: "/admin/strings", title: "Teks Situs", icon: <Type />, adminOnly: true },
+      { url: "/admin/links", title: "Tautan", icon: <Link2 />, adminOnly: true },
+      {
+        url: "/admin/users",
+        title: "Pengguna",
+        icon: <Users />,
+        adminOnly: true,
+        items: [
+          { url: "/admin/users", title: "Semua pengguna" },
+          { url: "/admin/users/new", title: "Pengguna baru", exact: true },
+        ],
+      },
     ],
   },
 ];
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+function isUnder(pathname: string, url: string) {
+  return pathname === url || pathname.startsWith(`${url}/`);
 }
 
-const ROLE_LABEL: Record<string, string> = {
-  ADMIN: "Administrator",
-  WRITER: "Penulis",
-  REVIEWER: "Peninjau",
-  CUSTOMER: "Pembaca",
-};
+/** The nav entry the breadcrumb should name for the current path. */
+function currentEntry(pathname: string) {
+  const sections = GROUPS.flatMap((group) => group.items);
+  const pages = sections.flatMap((section) => section.items ?? []);
+  const longest = (entries: typeof sections) =>
+    entries
+      .filter((entry) => isUnder(pathname, entry.url))
+      .sort((a, b) => b.url.length - a.url.length)[0];
+
+  // A leaf marked exact wins outright; otherwise the enclosing section reads
+  // better than the list link inside it (e.g. "Artikel" over "Semua artikel").
+  return (
+    pages.find((page) => page.exact && pathname === page.url) ??
+    longest(sections) ??
+    longest(pages)
+  );
+}
 
 export function AdminShell({
   name,
@@ -91,184 +132,67 @@ export function AdminShell({
 }: {
   name: string;
   email: string;
-  role: Role;
+  role: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const isAdmin = role === "ADMIN";
-
-  const isActive = (item: NavItem) =>
-    item.exact ? pathname === item.href : pathname.startsWith(item.href);
-
-  const allItems = GROUPS.flatMap((g) => g.items);
-  const current =
-    allItems.find((item) => item.exact && pathname === item.href) ??
-    allItems
-      .filter((item) => !item.exact && pathname.startsWith(item.href))
-      .sort((a, b) => b.href.length - a.href.length)[0];
-
-  const userMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-muted"
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white">
-            {initials(name)}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-ink">{name}</span>
-            <span className="block truncate text-xs text-ink-muted">{ROLE_LABEL[role] ?? role}</span>
-          </span>
-          <ChevronDown className="size-4 shrink-0 text-ink-muted" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-56">
-        <div className="px-2 py-1.5">
-          <p className="truncate text-sm font-medium text-ink">{name}</p>
-          <p className="truncate text-xs text-ink-muted">{email}</p>
-        </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/" target="_blank" className="gap-2">
-            <ExternalLink className="size-4" />
-            Lihat situs
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <form action={logoutAction}>
-          <DropdownMenuItem asChild variant="destructive">
-            <button type="submit" className="w-full gap-2">
-              <LogOut className="size-4" />
-              Keluar
-            </button>
-          </DropdownMenuItem>
-        </form>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-
-  const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-5 py-5">
-        <Link href="/admin" className="font-serif text-xl font-bold text-ink">
-          Aktualin<span className="text-brand">.</span>
-          <span className="ml-2 align-middle text-[0.65rem] font-sans font-semibold uppercase tracking-[0.18em] text-ink-muted">
-            Redaksi
-          </span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="text-ink-muted lg:hidden"
-          aria-label="Tutup menu"
-        >
-          <X className="size-5" />
-        </button>
-      </div>
-
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
-        {GROUPS.map((group) => {
-          const items = group.items.filter((item) => !item.adminOnly || isAdmin);
-          if (items.length === 0) return null;
-          return (
-            <div key={group.heading}>
-              <p className="px-3 pb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-ink-muted">
-                {group.heading}
-              </p>
-              <ul className="space-y-0.5">
-                {items.map((item) => {
-                  const active = isActive(item);
-                  const Icon = item.icon;
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setOpen(false)}
-                        className={`relative flex items-center gap-3 rounded-lg py-2 pr-3 pl-3 text-sm font-medium transition-colors ${
-                          active
-                            ? "bg-brand/[0.06] text-brand"
-                            : "text-ink-soft hover:bg-surface-muted hover:text-ink"
-                        }`}
-                        aria-current={active ? "page" : undefined}
-                      >
-                        {active && (
-                          <span className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-brand" aria-hidden />
-                        )}
-                        <Icon className={`size-4 shrink-0 ${active ? "text-brand" : "text-ink-muted"}`} />
-                        {item.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
-      </nav>
-
-      <div className="border-t border-line p-3">{userMenu}</div>
-    </div>
-  );
+  const current = currentEntry(pathname);
+  const showCurrent = Boolean(current && current.url !== "/admin");
 
   return (
-    <div className="min-h-screen bg-surface-muted">
-      {/* Mobile top bar */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface px-4 py-3 lg:hidden">
-        <button type="button" onClick={() => setOpen(true)} aria-label="Buka menu">
-          <Menu className="size-6 text-ink" />
-        </button>
-        <Link href="/admin" className="font-serif text-lg font-bold text-ink">
-          Aktualin<span className="text-brand">.</span>
-        </Link>
-      </div>
+    <SidebarProvider>
+      <TooltipProvider delayDuration={0}>
+        <AppSidebar
+          groups={GROUPS}
+          user={{ name, email, role }}
+          isAdmin={role === "ADMIN"}
+        />
+        <SidebarInset>
+          <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface/90 backdrop-blur-sm transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+            <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
+              <SidebarTrigger className="-ml-1 shrink-0" />
+              <Separator
+                orientation="vertical"
+                className="mr-2 data-vertical:h-4 data-vertical:self-auto"
+              />
+              <Breadcrumb className="min-w-0">
+                <BreadcrumbList>
+                  <BreadcrumbItem className="hidden md:block">
+                    <BreadcrumbLink asChild>
+                      <Link href="/admin">Panel Redaksi</Link>
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  {showCurrent && (
+                    <>
+                      <BreadcrumbSeparator className="hidden md:block" />
+                      <BreadcrumbItem>
+                        <BreadcrumbPage className="truncate">
+                          {current?.title}
+                        </BreadcrumbPage>
+                      </BreadcrumbItem>
+                    </>
+                  )}
+                </BreadcrumbList>
+              </Breadcrumb>
+            </div>
+            <Link
+              href="/"
+              target="_blank"
+              className="flex shrink-0 items-center gap-1.5 px-4 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+            >
+              Lihat situs
+              <ExternalLink className="size-3.5" />
+            </Link>
+          </header>
 
-      {/* Mobile drawer */}
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="absolute inset-0 bg-ink/40"
-            onClick={() => setOpen(false)}
-            aria-hidden
-          />
-          <div className="absolute inset-y-0 left-0 w-72 border-r border-line bg-surface">
-            {sidebar}
+          <div className="flex flex-1 flex-col bg-surface-muted">
+            <div className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-8">
+              {children}
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-line bg-surface lg:block">
-        {sidebar}
-      </aside>
-
-      <div className="lg:pl-64">
-        {/* Desktop topbar: breadcrumb only, the page itself owns title/actions. */}
-        <div className="sticky top-0 z-20 hidden h-14 items-center border-b border-line bg-surface/90 px-8 backdrop-blur-sm lg:flex">
-          <nav className="flex items-center gap-2 text-sm text-ink-muted" aria-label="Breadcrumb">
-            <span>Panel Redaksi</span>
-            {current && current.href !== "/admin" && (
-              <>
-                <span aria-hidden>/</span>
-                <span className="font-medium text-ink">{current.label}</span>
-              </>
-            )}
-          </nav>
-          <Link
-            href="/"
-            target="_blank"
-            className="ml-auto flex items-center gap-1.5 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
-          >
-            Lihat situs
-            <ExternalLink className="size-3.5" />
-          </Link>
-        </div>
-
-        <main className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-8">{children}</main>
-      </div>
-    </div>
+        </SidebarInset>
+      </TooltipProvider>
+    </SidebarProvider>
   );
 }
 
@@ -286,7 +210,9 @@ export function AdminHeader({
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
-        {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
+        {description && (
+          <p className="mt-1 text-sm text-ink-muted">{description}</p>
+        )}
       </div>
       {action}
     </div>

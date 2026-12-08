@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getStrings } from "@/lib/settings";
-import { SignInForm } from "../../components/sign-in-form";
+import { LoginForm } from "@/components/login-form";
 
 export const instant = false;
 
@@ -18,27 +18,29 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
   const next = Array.isArray(params.next) ? params.next[0] : params.next;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface-muted px-4">
-      <div className="w-full max-w-sm rounded-xl border border-line bg-surface p-8 shadow-sm">
-        <Link href="/" className="font-serif text-2xl font-bold tracking-tight">
+    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        <Link
+          href="/"
+          className="flex items-center gap-2 self-center font-serif text-2xl font-bold tracking-tight"
+        >
           {strings["site.brand"]}
           <span className="text-brand">.</span>
         </Link>
-        <h1 className="mt-6 text-lg font-semibold">Masuk ke panel redaksi</h1>
-        <p className="mt-1 mb-6 text-sm text-ink-muted">
-          Gunakan email dan kata sandi akun redaksi Anda.
-        </p>
 
-        <SignInForm audience="admin" next={next} />
+        <LoginForm audience="admin" next={next} />
 
-        <p className="mt-6 text-xs text-ink-muted">
+        <p className="px-6 text-center text-xs text-muted-foreground">
           Pembaca?{" "}
-          <Link href="/users/signin" className="font-medium text-ink underline-offset-2 hover:underline">
+          <Link
+            href="/users/signin"
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+          >
             Masuk di sini
           </Link>
           .
         </p>
       </div>
-    </main>
+    </div>
   );
 }

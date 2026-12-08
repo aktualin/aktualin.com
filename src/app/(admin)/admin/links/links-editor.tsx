@@ -24,7 +24,7 @@ const PLACEMENTS: {
     key: "FOOTER",
     title: "Footer",
     description:
-      "Kolom tautan di kaki situs. Judul kolom tampil di atas tautan; kosongkan untuk kolom tanpa judul.",
+      "Kolom tautan di kaki situs. Pilih Halaman untuk mengarahkan tautan ke konten statis yang dibuat di menu Halaman, atau isi Tujuan secara manual.",
     heading: true,
   },
   {
@@ -65,7 +65,13 @@ function emptyGroup(): LinkGroupDraft {
   return { heading: "", isActive: true, items: [emptyItem()] };
 }
 
-export function LinksEditor({ initial }: { initial: LinksDraft }) {
+export function LinksEditor({
+  initial,
+  pages,
+}: {
+  initial: LinksDraft;
+  pages: { slug: string; title: string }[];
+}) {
   const [draft, setDraft] = useState<LinksDraft>(initial);
   const [state, formAction, pending] = useActionState(saveLinksAction, initialState);
 
@@ -267,6 +273,40 @@ export function LinksEditor({ initial }: { initial: LinksDraft }) {
                             className="font-mono text-xs"
                           />
                         </div>
+
+                        {placement.key === "FOOTER" && pages.length > 0 && (
+                          <div className="space-y-1">
+                            <Label
+                              htmlFor={`${placement.key}-${groupIndex}-${itemIndex}-page`}
+                              className="text-xs"
+                            >
+                              Halaman
+                            </Label>
+                            <select
+                              id={`${placement.key}-${groupIndex}-${itemIndex}-page`}
+                              value={
+                                item.href.startsWith("/halaman/")
+                                  ? item.href.slice("/halaman/".length)
+                                  : ""
+                              }
+                              onChange={(event) => {
+                                const slug = event.target.value;
+                                patchItem(placement.key, groupIndex, itemIndex, {
+                                  href: slug ? `/halaman/${slug}` : "",
+                                  isExternal: false,
+                                });
+                              }}
+                              className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+                            >
+                              <option value="">— Tautan manual —</option>
+                              {pages.map((page) => (
+                                <option key={page.slug} value={page.slug}>
+                                  {page.title}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
 
                         <div className="space-y-1">
                           <Label

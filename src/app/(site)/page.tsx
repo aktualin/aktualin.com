@@ -9,6 +9,7 @@ import {
   getTopStories,
 } from "@/lib/content";
 import { getStrings } from "@/lib/settings";
+import { buildDefaultSocialImage } from "@/lib/seo";
 import { BreakingNewsBar } from "@/app/components/breaking-news-bar";
 import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { SectionHeading } from "@/app/components/section-heading";
@@ -16,7 +17,35 @@ import { MostReadList } from "@/app/components/most-read-list";
 import { TopicTeaser } from "@/app/components/topic-teaser";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { alternates: { canonical: "/" } };
+  const strings = await getStrings();
+  const defaultImage = buildDefaultSocialImage(strings);
+  return {
+    title: strings["seo.default.title"],
+    description: strings["seo.default.description"],
+    keywords: [strings["seo.defaultKeywords"]],
+    alternates: { canonical: "/" },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, "max-image-preview": "large" },
+    },
+    openGraph: {
+      title: strings["seo.default.title"],
+      description: strings["seo.default.description"],
+      url: "/",
+      siteName: strings["seo.site.name"],
+      locale: "id_ID",
+      type: "website",
+      images: [defaultImage],
+    },
+    twitter: {
+      card: "summary_large_image",
+      site: strings["seo.twitter.handle"],
+      title: strings["seo.default.title"],
+      description: strings["seo.default.description"],
+      images: [defaultImage],
+    },
+  };
 }
 
 async function BreakingBar() {

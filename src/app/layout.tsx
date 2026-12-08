@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { getStrings } from "@/lib/settings";
-import { siteUrl } from "@/lib/seo";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd, siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,6 +32,11 @@ export async function generateMetadata(): Promise<Metadata> {
       template: strings["seo.title.template"],
     },
     description: strings["seo.default.description"],
+    keywords: [strings["seo.defaultKeywords"]],
+    applicationName: strings["seo.site.name"],
+    authors: [{ name: strings["seo.publisher.name"] }],
+    creator: strings["seo.publisher.name"],
+    category: "news",
     robots: {
       index: true,
       follow: true,
@@ -49,13 +54,27 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const strings = await getStrings();
+
   return (
     <html
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <script
+          type="application/ld+json"
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(buildOrganizationJsonLd(strings)) }}
+        />
+        <script
+          type="application/ld+json"
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(buildWebSiteJsonLd(strings)) }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

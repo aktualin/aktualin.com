@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import type { Root } from "hast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { CheckboxField, SelectField } from "./form-fields";
 import { ArticleContent } from "@/app/components/article-content";
+import { deriveKeywords } from "@/lib/seo-text";
 import {
   previewArticleAction,
   saveArticleAction,
@@ -41,13 +43,19 @@ export interface ArticleEditorValues {
   isBreaking: boolean;
   isFeatured: boolean;
   isLive: boolean;
+  seoTitle: string;
+  seoDescription: string;
+  seoKeywords: string;
+  canonicalUrl: string;
+  socialImageId: string;
+  noIndex: boolean;
 }
 
 export interface ArticleEditorOptions {
   categories: { id: string; name: string }[];
   authors: { id: string; name: string }[];
   topics: { id: string; name: string }[];
-  images: { id: string; handle: string; label: string }[];
+  images: { id: string; handle: string; label: string; url?: string }[];
 }
 
 const STATUS_OPTIONS: { value: ArticleStatus; label: string }[] = [
@@ -66,6 +74,70 @@ function slugify(value: string) {
     .slice(0, 90);
 }
 
+// Mimics what a reader sees in Google search results, using the final title and
+// description the site will publish for this article.
+function GoogleSearchPreview({
+  title,
+  seoTitle,
+  description,
+  slug,
+}: {
+  title: string;
+  seoTitle: string;
+  description: string;
+  slug: string;
+}) {
+  const displayTitle = seoTitle.trim() || title.trim();
+  return (
+    <div className="rounded-lg border border-line bg-white p-4 shadow-sm">
+      <div className="flex items-center gap-2.5 text-xs text-ink-muted">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-white">
+          A
+        </span>
+        <span className="leading-tight">
+          <span className="block text-ink">aktualin.com</span>
+          <span>› artikel › {slug}</span>
+        </span>
+      </div>
+      <p className="mt-3 text-xl font-medium leading-6 text-blue-700">{displayTitle}</p>
+      {description.trim() && (
+        <p className="mt-1 text-sm leading-5 text-ink-soft">{description.trim()}</p>
+      )}
+    </div>
+  );
+}
+
+// Mimics a WhatsApp / social link preview card, i.e. what the reader sees before
+// the URL is even opened. Uses the resolved social image (or cover) in 1.91:1.
+function SocialSharePreview({
+  title,
+  description,
+  imageUrl,
+}: {
+  title: string;
+  description: string;
+  imageUrl?: string | null;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-muted p-3">
+      <div className="relative h-20 w-32 shrink-0 overflow-hidden rounded-md border border-line bg-surface">
+        {imageUrl ? (
+          <Image src={imageUrl} alt="" fill className="object-cover" sizes="96px" />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-line text-xs text-ink-muted">
+            Tanpa gambar
+          </div>
+        )}
+      </div>
+      <div className="min-w-0 text-xs">
+        <p className="font-bold uppercase tracking-wide text-ink-muted">Aktualin</p>
+        <p className="mt-0.5 line-clamp-2 font-semibold text-ink">{title}</p>
+        {description.trim() && <p className="mt-0.5 line-clamp-3 text-ink-muted">{description.trim()}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function ArticleEditor({
   initial,
   options,
@@ -80,6 +152,8 @@ export function ArticleEditor({
     { error: null },
   );
 
+  const [summary, setSummary] = useState(initial.summary);
+
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(Boolean(initial.id));
@@ -89,8 +163,38 @@ export function ArticleEditor({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isPreviewPending, startPreview] = useTransition();
   const [mediaHandle, setMediaHandle] = useState(options.images[0]?.handle ?? "");
+  const [seoTitle, setSeoTitle] = useState(initial.seoTitle);
+  const [seoDescription, setSeoDescription] = useState(initial.seoDescription);
+  const [seoKeywords, setSeoKeywords] = useState(initial.seoKeywords);
+  const [canonicalUrl, setCanonicalUrl] = useState(initial.canonicalUrl);
+  const [socialImageId, setSocialImageId] = useState(initial.socialImageId);
+  const [noIndex, setNoIndex] = useState(initial.noIndex);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // "Buat otomatis" fills the keyword field from the current headline, summary,
+  // category and the topics the writer ticked. Pure helper, no server round trip.
+  function fillKeywordsFromContent() {
+    const topicIds = Array.from(
+      formRef.current?.querySelectorAll<HTMLInputElement>('input[name="topicIds"]') ?? [],
+    )
+      .filter((input) => input.checked)
+      .map((input) => input.value);
+    const categoryId = formRef.current?.querySelector<HTMLInputElement>('input[name="categoryId"]')
+      ?.value;
+    const category = options.categories.find((item) => item.id === categoryId);
+
+    setSeoKeywords(
+      deriveKeywords({
+        title: title.trim(),
+        summary: summary.trim(),
+        category: category?.name ?? null,
+        topics: options.topics.filter((topic) => topicIds.includes(topic.id)).map((topic) => topic.name),
+        limit: 12,
+      }).join(", "),
+    );
+  }
 
   // Insert a snippet at the caret, keeping the caret where a writer expects it.
   function insert(snippet: string, selectOffset?: number) {
@@ -120,7 +224,7 @@ export function ArticleEditor({
   }
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form ref={formRef} action={formAction} className="space-y-6">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="content" value={content} />
 
@@ -278,6 +382,137 @@ export function ArticleEditor({
               {preview && <ArticleContent tree={preview} videoTitle={videoTitle} />}
             </div>
           )}
+
+          <div className="space-y-4 rounded-xl border border-line bg-surface p-5">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
+              SEO &amp; pratinjau berbagi
+            </h2>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="seoTitle">Judul SEO</Label>
+                  <span className="text-xs text-ink-muted">
+                    {seoTitle.length}/70
+                  </span>
+                </div>
+                <Input
+                  id="seoTitle"
+                  name="seoTitle"
+                  value={seoTitle}
+                  onChange={(event) => setSeoTitle(event.target.value)}
+                  maxLength={70}
+                  placeholder={title}
+                  className="text-lg font-semibold"
+                />
+                <p className="text-xs text-ink-muted">
+                  Dipakai Google, WhatsApp dan Twitter. Kosongkan untuk memakai judul asli.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="canonicalUrl">URL kanonik</Label>
+                <Input
+                  id="canonicalUrl"
+                  name="canonicalUrl"
+                  value={canonicalUrl}
+                  onChange={(event) => setCanonicalUrl(event.target.value)}
+                  placeholder={`/artikel/${slug}`}
+                  className="font-mono text-sm"
+                />
+                <p className="text-xs text-ink-muted">
+                  Kosongkan untuk URL bawaan ({`/artikel/${slug}`}).
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="seoDescription">Deskripsi meta</Label>
+                <span className="text-xs text-ink-muted">
+                  {seoDescription.length}/200
+                </span>
+              </div>
+              <Textarea
+                id="seoDescription"
+                name="seoDescription"
+                value={seoDescription}
+                onChange={(event) => setSeoDescription(event.target.value)}
+                rows={3}
+                maxLength={200}
+                placeholder={summary}
+              />
+              <p className="text-xs text-ink-muted">
+                Ringkasan untuk Google dan WhatsApp. Kosongkan untuk memakai ringkasan artikel.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="seoKeywords">Kata kunci</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="seoKeywords"
+                  name="seoKeywords"
+                  value={seoKeywords}
+                  onChange={(event) => setSeoKeywords(event.target.value)}
+                  placeholder="Otomatis dari judul & konten"
+                />
+                <Button type="button" variant="outline" size="sm" onClick={fillKeywordsFromContent}>
+                  Buat otomatis
+                </Button>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Dipisah koma. Kosongkan untuk menurunkan otomatis dari topik, kategori dan judul.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Gambar sosial</Label>
+                <SelectField
+                  name="socialImageId"
+                  defaultValue={socialImageId}
+                  emptyLabel="Gunakan gambar utama"
+                  placeholder="Tanpa gambar"
+                  options={options.images.map((image) => ({
+                    value: image.id,
+                    label: image.label,
+                  }))}
+                />
+                <p className="text-xs text-ink-muted">
+                  Pratinjau WhatsApp memakai 1.91:1 (ideal 1200×630). Kosongkan untuk memakai gambar utama.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <CheckboxField
+                  name="noIndex"
+                  label="Jangan indeksasi"
+                  description="Menyembunyikan artikel dari mesin pencari dan dari sitemap."
+                  defaultChecked={noIndex}
+                />
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <GoogleSearchPreview
+                title={title}
+                seoTitle={seoTitle}
+                description={seoDescription || summary}
+                slug={slug}
+              />
+              <SocialSharePreview
+                title={seoTitle || title}
+                description={seoDescription || summary}
+                imageUrl={
+                  options.images.find((image) => image.id === socialImageId)?.url ??
+                  options.images.find((image) => image.id === initial.coverId)?.url ??
+                  null
+                }
+              />
+            </div>
+          </div>
         </div>
 
         <aside className="space-y-5">

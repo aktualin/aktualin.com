@@ -1,13 +1,19 @@
 import type { MetadataRoute } from "next";
-import { getCategorySlugs, getSitemapArticles, getTopicSlugs } from "@/lib/content";
+import {
+  getCategorySlugs,
+  getPageSlugs,
+  getSitemapArticles,
+  getTopicSlugs,
+} from "@/lib/content";
 import { siteUrl } from "@/lib/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const [articles, categorySlugs, topicSlugs] = await Promise.all([
+  const [articles, categorySlugs, topicSlugs, pages] = await Promise.all([
     getSitemapArticles(),
     getCategorySlugs(),
     getTopicSlugs(),
+    getPageSlugs(),
   ]);
 
   const staticEntries: MetadataRoute.Sitemap = [
@@ -35,5 +41,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.9,
   }));
 
-  return [...staticEntries, ...categoryEntries, ...topicEntries, ...articleEntries];
+  const pageEntries: MetadataRoute.Sitemap = pages.map((page) => ({
+    url: `${base}/halaman/${page.slug}`,
+    lastModified: page.updatedAt.toISOString(),
+    changeFrequency: "monthly",
+    priority: 0.4,
+  }));
+
+  return [
+    ...staticEntries,
+    ...categoryEntries,
+    ...topicEntries,
+    ...articleEntries,
+    ...pageEntries,
+  ];
 }

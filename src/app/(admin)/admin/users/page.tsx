@@ -7,16 +7,13 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth/dal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { DeleteButton } from "../components/delete-button";
 import { AdminHeader } from "../components/admin-shell";
+import {
+  DataTable,
+  type DataTableColumn,
+  type DataTableRow,
+} from "../components/data-table";
 import { deleteUserAction, revokeSessionsAction } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -37,6 +34,14 @@ const NOTICES: Record<string, string> = {
   sessions: "Semua sesi pengguna itu sudah dikeluarkan.",
 };
 
+const COLUMNS: DataTableColumn[] = [
+  { key: "name", header: "Nama", sortable: true },
+  { key: "role", header: "Peran", sortable: true },
+  { key: "articles", header: "Artikel", sortable: true },
+  { key: "status", header: "Status", sortable: true },
+  { key: "actions", header: "Aksi", align: "right" },
+];
+
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   await connection();
   await requireRole("ADMIN");
@@ -55,6 +60,64 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       lastLoginAt: true,
       _count: { select: { articles: true } },
     },
+  });
+
+  const rows: DataTableRow[] = users.map((user) => {
+    const roleLabel = ROLE_LABEL[user.role] ?? user.role;
+    const statusLabel = user.isActive ? "Aktif" : "Nonaktif";
+    return {
+      id: user.id,
+      searchText: [user.name, user.email, roleLabel, statusLabel].join(" "),
+      sortValues: {
+        name: user.name,
+        role: roleLabel,
+        articles: user._count.articles,
+        status: statusLabel,
+      },
+      cells: {
+        name: (
+          <>
+            <Link
+              href={`/admin/users/${user.id}`}
+              className="font-semibold hover:text-brand"
+            >
+              {user.name}
+            </Link>
+            <div className="text-xs text-ink-muted">{user.email}</div>
+          </>
+        ),
+        role: <span className="text-ink-soft">{roleLabel}</span>,
+        articles: <span className="text-ink-soft">{user._count.articles}</span>,
+        status: (
+          <div className="flex flex-wrap gap-1">
+            <Badge variant={user.isActive ? "default" : "secondary"}>
+              {statusLabel}
+            </Badge>
+            {user.lastLoginAt ? (
+              <Badge variant="outline">Pernah masuk</Badge>
+            ) : (
+              <Badge variant="secondary">Belum masuk</Badge>
+            )}
+          </div>
+        ),
+        actions: (
+          <div className="flex items-center justify-end gap-2">
+            <form action={revokeSessionsAction}>
+              <input type="hidden" name="id" value={user.id} />
+              <Button type="submit" variant="outline" size="sm">
+                Keluarkan sesi
+              </Button>
+            </form>
+            <DeleteButton
+              action={deleteUserAction}
+              id={user.id}
+              title={`Hapus "${user.name}"?`}
+              description="Akun yang punya artikel akan dinonaktifkan, bukan dihapus."
+            />
+          </div>
+        ),
+      },
+    };
   });
 
   return (
@@ -81,61 +144,13 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         </p>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-line bg-surface">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nama</TableHead>
-              <TableHead>Peran</TableHead>
-              <TableHead>Artikel</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {users.map((user) => (
-              <TableRow key={user.id}>
-                <TableCell>
-                  <Link href={`/admin/users/${user.id}`} className="font-semibold hover:text-brand">
-                    {user.name}
-                  </Link>
-                  <div className="text-xs text-ink-muted">{user.email}</div>
-                </TableCell>
-                <TableCell className="text-ink-soft">{ROLE_LABEL[user.role] ?? user.role}</TableCell>
-                <TableCell className="text-ink-soft">{user._count.articles}</TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    <Badge variant={user.isActive ? "default" : "secondary"}>
-                      {user.isActive ? "Aktif" : "Nonaktif"}
-                    </Badge>
-                    {user.lastLoginAt ? (
-                      <Badge variant="outline">Pernah masuk</Badge>
-                    ) : (
-                      <Badge variant="secondary">Belum masuk</Badge>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    <form action={revokeSessionsAction}>
-                      <input type="hidden" name="id" value={user.id} />
-                      <Button type="submit" variant="outline" size="sm">
-                        Keluarkan sesi
-                      </Button>
-                    </form>
-                    <DeleteButton
-                      action={deleteUserAction}
-                      id={user.id}
-                      title={`Hapus "${user.name}"?`}
-                      description="Akun yang punya artikel akan dinonaktifkan, bukan dihapus."
-                    />
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <DataTable
+        columns={COLUMNS}
+        rows={rows}
+        searchPlaceholder="Cari nama, email, peran…"
+        emptyMessage="Tidak ada pengguna yang cocok."
+        initialSort={{ key: "name", direction: "asc" }}
+      />
     </div>
   );
 }

@@ -36,6 +36,12 @@ export default async function NewArticlePage() {
         isBreaking: false,
         isFeatured: false,
         isLive: false,
+        seoTitle: "",
+        seoDescription: "",
+        seoKeywords: "",
+        canonicalUrl: "",
+        socialImageId: "",
+        noIndex: false,
       }}
     />
   );

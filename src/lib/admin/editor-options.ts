@@ -36,7 +36,7 @@ export async function loadEditorOptions() {
     topics,
     images: media
       .filter((item) => item.kind === "IMAGE")
-      .map((item) => ({ id: item.id, handle: item.handle, label: label(item) })),
+      .map((item) => ({ id: item.id, handle: item.handle, label: label(item), url: item.url })),
     media: media.map((item) => ({
       id: item.id,
       handle: item.handle,

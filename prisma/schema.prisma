@@ -49,22 +49,29 @@ enum LinkPlacement {
   SHARE
 }
 
+// Static pages linked from the footer ("Tentang Kami", "Kebijakan Privasi", …).
+// Same editorial idea as an article, but without a category, author or feed.
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+}
+
 // Metadata only: the credential, email confirmation and sessions live in
 // Supabase Auth (`auth.users`). `id` is that same auth user UUID, so this table
 // is a profile row keyed one-to-one to the identity — role, byline, bio, avatar.
 model User {
-  id        String    @id
-  email     String    @unique
-  name      String
+  id          String    @id
+  email       String    @unique
+  name        String
   // Byline title shown to readers, e.g. "Koresponden Politik".
-  title     String?
-  bio       String?
-  avatarId  String?
-  role      UserRole  @default(WRITER)
-  isActive  Boolean   @default(true)
+  title       String?
+  bio         String?
+  avatarId    String?
+  role        UserRole  @default(WRITER)
+  isActive    Boolean   @default(true)
   lastLoginAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   articles         Article[]    @relation("ArticleAuthor")
   reviewedArticles Article[]    @relation("ArticleReviewer")
@@ -138,19 +145,34 @@ model Article {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  categoryId String
-  authorId   String
-  reviewerId String?
-  coverId    String?
+  // Search and social overrides, editable per story. Empty values fall back to
+  // title/summary/topics, so an article can never ship without SEO copy.
+  seoTitle       String?
+  seoDescription String?
+  // Comma-separated keyword list. Derived from topics + headline when empty.
+  seoKeywords    String?
+  // Canonical override for syndicated or cross-posted stories.
+  canonicalUrl   String?
+  // Keep the story out of search engines (embargo, duplicates, sensitive).
+  noIndex        Boolean @default(false)
 
-  category Category    @relation(fields: [categoryId], references: [id])
+  categoryId    String
+  authorId      String
+  reviewerId    String?
+  coverId       String?
+  socialImageId String?
+
+  category    Category       @relation(fields: [categoryId], references: [id])
   // onUpdate: Cascade lets the one-off Supabase Auth migration rewrite User.id
   // to the auth UUID without first dropping every foreign key by hand.
-  author   User        @relation("ArticleAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
-  reviewer User?       @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  cover    MediaAsset? @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
-  media    ArticleMedia[]
-  topics   Topic[]     @relation("ArticleTopics")
+  author      User           @relation("ArticleAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
+  reviewer    User?          @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cover       MediaAsset?    @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
+  // 1.91:1 image for Open Graph/Twitter/WhatsApp previews. Falls back to the
+  // cover when unset; portrait covers crop badly in link previews.
+  socialImage MediaAsset?    @relation("ArticleSocialImage", fields: [socialImageId], references: [id], onDelete: SetNull)
+  media       ArticleMedia[]
+  topics      Topic[]        @relation("ArticleTopics")
 
   @@index([status, publishedAt])
   @@index([categoryId, publishedAt])
@@ -184,11 +206,12 @@ model MediaAsset {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  uploadedBy  User?          @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  articleMedia ArticleMedia[]
-  coverOf      Article[]      @relation("ArticleCover")
-  topicHeroOf  Topic[]        @relation("TopicHero")
-  avatarOf     User[]         @relation("UserAvatar")
+  uploadedBy    User?          @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  articleMedia  ArticleMedia[]
+  coverOf       Article[]      @relation("ArticleCover")
+  socialImageOf Article[]      @relation("ArticleSocialImage")
+  topicHeroOf   Topic[]        @relation("TopicHero")
+  avatarOf      User[]         @relation("UserAvatar")
 
   @@index([kind, createdAt])
 }
@@ -226,6 +249,24 @@ model ContentString {
   @@index([group])
 }
 
+// A standalone reader-visible page. The footer links to /halaman/<slug>; the
+// body uses the same Markdown pipeline (and media directives) as an article.
+model Page {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  title       String
+  // Optional deck shown under the title.
+  summary     String?
+  content     String     @default("")
+  contentText String     @default("")
+  status      PageStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([status, publishedAt])
+}
+
 model LinkGroup {
   id        String        @id @default(cuid())
   placement LinkPlacement
@@ -241,9 +282,9 @@ model LinkGroup {
 }
 
 model LinkItem {
-  id      String @id @default(cuid())
-  groupId String
-  label   String
+  id         String  @id @default(cuid())
+  groupId    String
+  label      String
   // Internal path, external URL, or a share-intent template containing {url}
   // and {title} placeholders for SHARE items. "copy" copies the current URL.
   href       String

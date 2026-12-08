@@ -108,11 +108,13 @@ body {
   --input: var(--color-line-strong);
   --ring: var(--color-ink);
 
+  /* A livelier dashboard palette: brand red leads, then cool hues for
+     secondary series. Kept muted enough to sit beside editorial ink. */
   --chart-1: var(--color-brand);
-  --chart-2: var(--color-ink-soft);
-  --chart-3: var(--color-ink-muted);
-  --chart-4: var(--color-line-strong);
-  --chart-5: var(--color-surface-muted);
+  --chart-2: #2563eb;
+  --chart-3: #0d9488;
+  --chart-4: #f59e0b;
+  --chart-5: #7c3aed;
 
   --sidebar: var(--color-surface);
   --sidebar-foreground: var(--color-ink);

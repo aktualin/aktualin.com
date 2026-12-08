@@ -9,6 +9,7 @@ import {
   getMostRead,
 } from "@/lib/content";
 import { getStrings } from "@/lib/settings";
+import { buildDefaultSocialImage } from "@/lib/seo";
 import { t } from "@/lib/strings";
 import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { MostReadList } from "@/app/components/most-read-list";
@@ -27,9 +28,11 @@ export async function generateMetadata({
 
   const url = `/${found.slug}`;
   const description = found.description ?? undefined;
+  const defaultImage = buildDefaultSocialImage(strings);
   return {
     title: found.name,
     description,
+    keywords: [found.name],
     alternates: { canonical: url },
     robots: { index: true, follow: true },
     openGraph: {
@@ -39,12 +42,14 @@ export async function generateMetadata({
       siteName: strings["seo.site.name"],
       locale: "id_ID",
       type: "website",
+      images: [defaultImage],
     },
     twitter: {
       card: "summary",
       site: strings["seo.twitter.handle"],
       title: found.name,
       description,
+      images: [defaultImage],
     },
   };
 }

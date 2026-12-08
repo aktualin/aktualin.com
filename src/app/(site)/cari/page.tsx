@@ -9,6 +9,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: strings["search.title"],
     description: strings["search.description"],
+    alternates: { canonical: "/cari" },
+    // Search result pages are query views, not content — keep them out of
+    // the index and hand crawlers the canonical entry points instead.
+    robots: { index: false, follow: false },
   };
 }
 

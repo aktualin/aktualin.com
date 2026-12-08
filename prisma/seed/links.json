@@ -6,19 +6,19 @@
     "items": [
       {
         "label": "Tentang Kami",
-        "href": "/"
+        "href": "/halaman/tentang-kami"
       },
       {
         "label": "Redaksi",
-        "href": "/"
+        "href": "/halaman/redaksi"
       },
       {
         "label": "Pedoman Media Siber",
-        "href": "/"
+        "href": "/halaman/pedoman-media-siber"
       },
       {
         "label": "Karier",
-        "href": "/"
+        "href": "/halaman/karier"
       }
     ]
   },
@@ -29,19 +29,19 @@
     "items": [
       {
         "label": "Kontak",
-        "href": "/"
+        "href": "/halaman/kontak"
       },
       {
         "label": "Kirim Tip Berita",
-        "href": "/"
+        "href": "/halaman/kirim-tip-berita"
       },
       {
         "label": "Pasang Iklan",
-        "href": "/"
+        "href": "/halaman/pasang-iklan"
       },
       {
         "label": "Berlangganan",
-        "href": "/"
+        "href": "/halaman/berlangganan"
       }
     ]
   },
@@ -52,19 +52,19 @@
     "items": [
       {
         "label": "Kebijakan Privasi",
-        "href": "/"
+        "href": "/halaman/kebijakan-privasi"
       },
       {
         "label": "Syarat & Ketentuan",
-        "href": "/"
+        "href": "/halaman/syarat-ketentuan"
       },
       {
         "label": "Kebijakan Kuki",
-        "href": "/"
+        "href": "/halaman/kebijakan-kuki"
       },
       {
         "label": "Hak Jawab",
-        "href": "/"
+        "href": "/halaman/hak-jawab"
       }
     ]
   },

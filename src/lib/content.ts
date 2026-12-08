@@ -36,6 +36,12 @@ export interface ArticleDetail extends ArticleCard {
   coverWidth: number | null;
   coverHeight: number | null;
   updatedAt: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  seoKeywords: string | null;
+  canonicalUrl: string | null;
+  noIndex: boolean;
+  socialImage: { url: string; alt: string; width: number | null; height: number | null } | null;
 }
 
 export interface NavigationItem {
@@ -386,6 +392,12 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
       ...cardSelect,
       content: true,
       updatedAt: true,
+      seoTitle: true,
+      seoDescription: true,
+      seoKeywords: true,
+      canonicalUrl: true,
+      noIndex: true,
+      socialImage: { select: { url: true, alt: true, width: true, height: true } },
       cover: {
         select: { url: true, alt: true, caption: true, credit: true, width: true, height: true },
       },
@@ -423,6 +435,12 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
     ...card,
     content,
     updatedAt: updatedAt.toISOString(),
+    socialImage: row.socialImage ?? null,
+    seoTitle: row.seoTitle ?? null,
+    seoDescription: row.seoDescription ?? null,
+    seoKeywords: row.seoKeywords ?? null,
+    canonicalUrl: row.canonicalUrl ?? null,
+    noIndex: row.noIndex,
     author: {
       name: row.author.name,
       title: row.author.title,
@@ -557,6 +575,56 @@ export async function getPublishedSlugs(limit = 100) {
   return rows.map((row) => row.slug);
 }
 
+export interface PageDetail {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  content: string;
+  updatedAt: string;
+}
+
+// Footer pages ("Tentang Kami", "Kebijakan Privasi", …). Drafts are invisible
+// to readers, exactly like articles.
+export async function getPage(slug: string): Promise<PageDetail | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(tags.pages, tags.page(slug));
+
+  const row = await prisma.page.findFirst({
+    where: { slug, status: "PUBLISHED" },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      summary: true,
+      content: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!row) return null;
+
+  // getPage is keyed by slug, but writes know the id; tag both so either kind
+  // of invalidation reaches this entry.
+  cacheTag(tags.page(row.id));
+
+  return { ...row, updatedAt: row.updatedAt.toISOString() };
+}
+
+export async function getPageSlugs() {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(tags.pages);
+
+  const rows = await prisma.page.findMany({
+    where: { status: "PUBLISHED" },
+    select: { slug: true, updatedAt: true },
+  });
+
+  return rows;
+}
+
 // For sitemap.ts — needs lastmod per article, not just the slug.
 export async function getSitemapArticles(limit = 5000) {
   "use cache";
@@ -564,7 +632,7 @@ export async function getSitemapArticles(limit = 5000) {
   cacheTag(tags.articles);
 
   const rows = await prisma.article.findMany({
-    where: publishedWhere(),
+    where: { ...publishedWhere(), noIndex: false },
     orderBy: { publishedAt: "desc" },
     take: limit,
     select: { slug: true, publishedAt: true, updatedAt: true },
@@ -582,7 +650,7 @@ export async function getSitemapArticles(limit = 5000) {
 export async function getNewsSitemapArticles(hours = 48, limit = 1000) {
   const since = new Date(Date.now() - hours * 60 * 60 * 1000);
   const rows = await prisma.article.findMany({
-    where: { ...publishedWhere(), publishedAt: { gte: since } },
+    where: { ...publishedWhere(), publishedAt: { gte: since }, noIndex: false },
     orderBy: { publishedAt: "desc" },
     take: limit,
     select: { slug: true, title: true, publishedAt: true },

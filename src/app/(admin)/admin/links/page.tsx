@@ -14,24 +14,30 @@ export default async function LinksPage() {
 
   // Every row, including inactive ones: the editor is where they get turned
   // back on, so hiding them would make them impossible to restore.
-  const rows = await prisma.linkGroup.findMany({
-    orderBy: [{ placement: "asc" }, { order: "asc" }],
-    select: {
-      placement: true,
-      heading: true,
-      isActive: true,
-      items: {
-        orderBy: { order: "asc" },
-        select: {
-          label: true,
-          href: true,
-          icon: true,
-          isExternal: true,
-          isActive: true,
+  const [rows, pages] = await Promise.all([
+    prisma.linkGroup.findMany({
+      orderBy: [{ placement: "asc" }, { order: "asc" }],
+      select: {
+        placement: true,
+        heading: true,
+        isActive: true,
+        items: {
+          orderBy: { order: "asc" },
+          select: {
+            label: true,
+            href: true,
+            icon: true,
+            isExternal: true,
+            isActive: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.page.findMany({
+      orderBy: { title: "asc" },
+      select: { slug: true, title: true },
+    }),
+  ]);
 
   const initial: LinksDraft = { FOOTER: [], SOCIAL: [], UTILITY: [], SHARE: [] };
   for (const row of rows) {
@@ -60,7 +66,7 @@ export default async function LinksPage() {
         </p>
       </div>
 
-      <LinksEditor initial={initial} />
+      <LinksEditor initial={initial} pages={pages} />
     </div>
   );
 }

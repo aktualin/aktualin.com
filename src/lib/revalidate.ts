@@ -12,6 +12,8 @@ export const tags = {
   links: "links",
   linksFor: (placement: string) => `links:${placement}`,
   media: "media",
+  pages: "pages",
+  page: (idOrSlug: string) => `page:${idOrSlug}`,
 } as const;
 
 export interface ArticleIdentity {
@@ -72,6 +74,12 @@ export function refreshArticles() {
 export function refreshSettings() {
   updateTag(tags.strings);
   updateTag(tags.links);
+}
+
+export function refreshPage(page: { id?: string | null; slug?: string | null }) {
+  updateTag(tags.pages);
+  if (page.id) updateTag(tags.page(page.id));
+  if (page.slug) updateTag(tags.page(page.slug));
 }
 
 export function refreshMedia() {
