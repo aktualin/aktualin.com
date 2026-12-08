@@ -20,7 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const strings = await getStrings();
   const defaultImage = buildDefaultSocialImage(strings);
   return {
-    title: strings["seo.default.title"],
+    // The default title already carries the brand; `absolute` stops the
+    // root template from appending it a second time.
+    title: { absolute: strings["seo.default.title"] },
     description: strings["seo.default.description"],
     keywords: [strings["seo.defaultKeywords"]],
     alternates: { canonical: "/" },
