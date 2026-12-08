@@ -54,3 +54,6 @@ next-env.d.ts
 
 # One-off generated credentials from the Supabase Auth migration.
 prisma/user-credentials.local.txt
+.claude
+.codebase-memory
+.remember

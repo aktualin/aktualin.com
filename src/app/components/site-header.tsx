@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,9 +27,14 @@ import {
 function AktualinLogo({ brand, homeLabel }: { brand: string; homeLabel: string }) {
   return (
     <Link href="/" aria-label={`${brand} — ${homeLabel}`} className="flex items-center">
-      <span className="font-serif text-[1.7rem] font-bold leading-none tracking-tight text-ink sm:text-[2rem]">
-        {brand}
-        <span className="text-brand">.</span>
+      <span aria-hidden="true" className="relative block h-12 w-20 overflow-hidden">
+        <Image
+          src="/logo.png"
+          alt=""
+          width={120}
+          height={120}
+          className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2"
+        />
       </span>
     </Link>
   );
@@ -48,10 +54,12 @@ function SearchForm({
   strings,
   onSubmitted,
   autoFocus = false,
+  inline = false,
 }: {
   strings: Strings;
   onSubmitted?: () => void;
   autoFocus?: boolean;
+  inline?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -66,7 +74,11 @@ function SearchForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} role="search" className="flex w-full items-center">
+    <form
+      onSubmit={handleSubmit}
+      role="search"
+      className={`flex w-full items-center ${inline ? "min-w-0 max-w-16 sm:max-w-48" : ""}`}
+    >
       <input
         type="search"
         name="q"
@@ -75,14 +87,18 @@ function SearchForm({
         onChange={(event) => setValue(event.target.value)}
         placeholder={strings["nav.searchPlaceholder"]}
         aria-label={strings["nav.search"]}
-        className="h-11 w-full rounded-l-lg border border-line-strong px-4 text-sm outline-none focus:border-ink"
+        className={`h-11 w-full border border-line-strong text-sm outline-none focus:border-ink ${
+          inline ? "min-w-0 rounded-lg px-2 sm:px-3" : "rounded-l-lg px-4"
+        }`}
       />
-      <button
-        type="submit"
-        className="h-11 shrink-0 rounded-r-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
-      >
-        {strings["nav.search"]}
-      </button>
+      {!inline && (
+        <button
+          type="submit"
+          className="h-11 shrink-0 rounded-r-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+        >
+          {strings["nav.search"]}
+        </button>
+      )}
     </form>
   );
 }
@@ -115,10 +131,10 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-40 bg-surface">
-      {/* Masthead — menu and search at the far left, wordmark centred. */}
+      {/* Masthead — logo left, wordmark centred, search right. */}
       <div className="border-b border-line bg-surface">
-        <div className="relative mx-auto flex h-16 max-w-6xl items-center px-4 sm:h-20">
-          <div className="-ml-2 flex items-center gap-1">
+        <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-20">
+          <div className="-ml-2 flex min-w-0 items-center gap-1">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
                 <button
@@ -180,24 +196,35 @@ export function SiteHeader({
               </SheetContent>
             </Sheet>
 
+            <AktualinLogo brand={strings["site.brand"]} homeLabel={strings["nav.home"]} />
+          </div>
+
+          <span className="whitespace-nowrap font-serif text-xl font-bold leading-none tracking-tight text-ink sm:text-2xl">
+            {strings["site.brand"]}
+            <span className="text-brand">.</span>
+          </span>
+
+          <div className="flex min-w-0 items-center justify-end gap-2">
+            {searchOpen && (
+              <SearchForm
+                strings={strings}
+                autoFocus
+                inline
+                onSubmitted={() => setSearchOpen(false)}
+              />
+            )}
             <button
               type="button"
               onClick={() => setSearchOpen((open) => !open)}
               aria-expanded={searchOpen}
-              aria-label={strings["nav.search"]}
-              className="flex h-10 w-10 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface-muted"
+              aria-label={searchOpen ? "Tutup pencarian" : strings["nav.search"]}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface-muted"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
                 <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </button>
-          </div>
-
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="pointer-events-auto">
-              <AktualinLogo brand={strings["site.brand"]} homeLabel={strings["nav.home"]} />
-            </div>
           </div>
         </div>
       </div>
@@ -307,18 +334,6 @@ export function SiteHeader({
         </div>
       )}
 
-      {/* Search dropdown */}
-      {searchOpen && (
-        <div className="border-b border-line bg-surface-muted">
-          <div className="mx-auto max-w-3xl px-4 py-4">
-            <SearchForm
-              strings={strings}
-              autoFocus
-              onSubmitted={() => setSearchOpen(false)}
-            />
-          </div>
-        </div>
-      )}
     </header>
   );
 }

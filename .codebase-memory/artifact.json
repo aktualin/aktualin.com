@@ -1,12 +1,11 @@
 {
     "schema_version": 2,
-    "commit": "3387a06eec8341532b1415c9453c856f127ca24c",
-    "indexed_at": "2026-12-08T17:10:20Z",
+    "commit": "cf153adfba46249de53ec649ae1168164304f831",
+    "indexed_at": "2026-12-08T17:24:42Z",
     "project": "Users-dandiramdani-Projects-aktualin-aktualin.com",
     "nodes": 1725,
-    "edges": 4588,
+    "edges": 4578,
     "original_size": 9764864,
-    "compressed_size": 1544620,
-    "compression_level": 3,
-    "reconcile_basis": "git-clean-head"
+    "compressed_size": 1548845,
+    "compression_level": 3
 }
