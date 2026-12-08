@@ -1,5 +1,3 @@
-"use client";
-
 import { connection } from "next/server";
 
 export const instant = false;
@@ -24,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import type { ArticleStatus } from "@/generated/prisma/enums";
 import { AdminHeader } from "./components/admin-shell";
+import { Sparkline } from "./components/charts";
 import {
   CategoryBarChart,
   ContributorBarChart,
