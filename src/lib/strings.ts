@@ -21,6 +21,11 @@ export const STRING_DEFAULTS = {
   "seo.title.template": "%s — Aktualin",
   "seo.default.description":
     "Aktualin menyajikan berita terbaru seputar politik, dunia, olahraga, bisnis, teknologi, hiburan, budaya, dan gaya hidup.",
+  "seo.site.name": "Aktualin",
+  "seo.publisher.name": "Aktualin Media",
+  "seo.publisher.logoUrl": "https://aktualin.com/logo.png",
+  "seo.twitter.handle": "@aktualin",
+  "seo.news.publicationName": "Aktualin",
 
   "nav.home": "Beranda",
   "nav.search": "Cari",

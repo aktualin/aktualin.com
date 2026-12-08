@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import {
   getBreakingArticles,
   getCategorySections,
@@ -13,6 +14,10 @@ import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { SectionHeading } from "@/app/components/section-heading";
 import { MostReadList } from "@/app/components/most-read-list";
 import { TopicTeaser } from "@/app/components/topic-teaser";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { alternates: { canonical: "/" } };
+}
 
 async function BreakingBar() {
   const breaking = await getBreakingArticles(5);

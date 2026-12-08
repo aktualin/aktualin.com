@@ -24,9 +24,28 @@ export async function generateMetadata({
   const { category } = await params;
   const [found, strings] = await Promise.all([getCategory(category), getStrings()]);
   if (!found) return { title: strings["article.categoryNotFound"] };
+
+  const url = `/${found.slug}`;
+  const description = found.description ?? undefined;
   return {
     title: found.name,
-    description: found.description ?? undefined,
+    description,
+    alternates: { canonical: url },
+    robots: { index: true, follow: true },
+    openGraph: {
+      title: found.name,
+      description,
+      url,
+      siteName: strings["seo.site.name"],
+      locale: "id_ID",
+      type: "website",
+    },
+    twitter: {
+      card: "summary",
+      site: strings["seo.twitter.handle"],
+      title: found.name,
+      description,
+    },
   };
 }
 

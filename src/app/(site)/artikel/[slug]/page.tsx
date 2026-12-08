@@ -12,6 +12,7 @@ import {
 import { compileArticleBody } from "@/lib/markdown/render";
 import { formatDateTime, formatViews } from "@/lib/format";
 import { getLinkGroups, getStrings } from "@/lib/settings";
+import { buildBreadcrumbJsonLd, buildNewsArticleJsonLd } from "@/lib/seo";
 import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { ArticleContent } from "@/app/components/article-content";
 import { MostReadList } from "@/app/components/most-read-list";
@@ -28,14 +29,46 @@ export async function generateMetadata({
   const { slug } = await params;
   const [article, strings] = await Promise.all([getArticle(slug), getStrings()]);
   if (!article) return { title: strings["article.notFound"] };
+
+  const url = `/artikel/${article.slug}`;
+  const image = article.cover
+    ? {
+        url: article.cover.url,
+        width: article.coverWidth ?? undefined,
+        height: article.coverHeight ?? undefined,
+        alt: article.cover.alt,
+      }
+    : undefined;
+
   return {
     title: article.title,
     description: article.summary,
+    keywords: article.topics.map((topic) => topic.name),
+    alternates: { canonical: url },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, "max-image-preview": "large" },
+    },
     openGraph: {
       title: article.title,
       description: article.summary,
-      images: article.cover ? [article.cover.url] : undefined,
+      url,
+      siteName: strings["seo.site.name"],
+      locale: "id_ID",
       type: "article",
+      publishedTime: article.publishedAt,
+      modifiedTime: article.updatedAt,
+      authors: [article.author.name],
+      section: article.category.name,
+      images: image ? [image] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      site: strings["seo.twitter.handle"],
+      title: article.title,
+      description: article.summary,
+      images: article.cover ? [article.cover.url] : undefined,
     },
   };
 }
@@ -52,8 +85,25 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
   const shareItems = shareGroups.flatMap((group) => group.items);
   const tree = await compileArticleBody(article.id, article.content);
 
+  const newsArticleJsonLd = buildNewsArticleJsonLd(article, strings);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: strings["nav.home"], path: "/" },
+    { name: article.category.name, path: `/${article.category.slug}` },
+    { name: article.title, path: `/artikel/${article.slug}` },
+  ]);
+
   return (
     <article>
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(newsArticleJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <nav className="text-sm text-ink-muted">
         <Link href="/" className="hover:text-brand">
           {strings["nav.home"]}

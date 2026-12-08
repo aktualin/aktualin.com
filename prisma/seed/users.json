@@ -1,0 +1,58 @@
+[
+  {
+    "email": "redaksi@aktualin.com",
+    "name": "Nadia Pramesti",
+    "title": "Pemimpin Redaksi",
+    "bio": "Mengawal kebijakan editorial Aktualin dan memimpin tim liputan harian.",
+    "avatarUrl": "https://i.pravatar.cc/160?img=45",
+    "role": "ADMIN"
+  },
+  {
+    "email": "rani@aktualin.com",
+    "name": "Rani Wijaya",
+    "title": "Koresponden Politik",
+    "bio": "Meliput kebijakan publik, parlemen, dan pemerintahan daerah sejak 2016.",
+    "avatarUrl": "https://i.pravatar.cc/160?img=47",
+    "role": "WRITER"
+  },
+  {
+    "email": "bagus@aktualin.com",
+    "name": "Bagus Prakoso",
+    "title": "Jurnalis Olahraga",
+    "bio": "Mengikuti kompetisi sepak bola nasional dan cabang olahraga prestasi.",
+    "avatarUrl": "https://i.pravatar.cc/160?img=12",
+    "role": "WRITER"
+  },
+  {
+    "email": "dewi@aktualin.com",
+    "name": "Dewi Anggraini",
+    "title": "Reporter Ekonomi",
+    "bio": "Menulis tentang pasar modal, perdagangan, dan usaha kecil.",
+    "avatarUrl": "https://i.pravatar.cc/160?img=32",
+    "role": "WRITER"
+  },
+  {
+    "email": "fajar@aktualin.com",
+    "name": "Fajar Nugroho",
+    "title": "Editor Teknologi",
+    "bio": "Mengulas produk digital, kebijakan data, dan riset kecerdasan buatan.",
+    "avatarUrl": "https://i.pravatar.cc/160?img=15",
+    "role": "REVIEWER"
+  },
+  {
+    "email": "sinta@aktualin.com",
+    "name": "Sinta Melati",
+    "title": "Kontributor Budaya",
+    "bio": "Menulis tentang seni pertunjukan, sastra, dan kehidupan kota.",
+    "avatarUrl": "https://i.pravatar.cc/160?img=20",
+    "role": "REVIEWER"
+  },
+  {
+    "email": "pembaca@aktualin.com",
+    "name": "Pembaca Uji",
+    "title": "Pembaca",
+    "bio": null,
+    "avatarUrl": "https://i.pravatar.cc/160?img=5",
+    "role": "CUSTOMER"
+  }
+]

@@ -33,6 +33,9 @@ export interface ArticleDetail extends ArticleCard {
   author: { name: string; title: string | null; bio: string | null; avatarUrl: string | null };
   coverCaption: string | null;
   coverCredit: string | null;
+  coverWidth: number | null;
+  coverHeight: number | null;
+  updatedAt: string;
 }
 
 export interface NavigationItem {
@@ -382,7 +385,10 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
     select: {
       ...cardSelect,
       content: true,
-      cover: { select: { url: true, alt: true, caption: true, credit: true } },
+      updatedAt: true,
+      cover: {
+        select: { url: true, alt: true, caption: true, credit: true, width: true, height: true },
+      },
       author: {
         select: {
           name: true,
@@ -410,12 +416,13 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
   // kind of invalidation reaches this entry.
   cacheTag(tags.article(row.id), tags.article(slug));
 
-  const { content, media, ...rest } = row;
+  const { content, media, updatedAt, ...rest } = row;
   const card = toCard(rest, Date.now());
 
   return {
     ...card,
     content,
+    updatedAt: updatedAt.toISOString(),
     author: {
       name: row.author.name,
       title: row.author.title,
@@ -424,6 +431,8 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
     },
     coverCaption: row.cover?.caption ?? null,
     coverCredit: row.cover?.credit ?? null,
+    coverWidth: row.cover?.width ?? null,
+    coverHeight: row.cover?.height ?? null,
     gallery: media.map(({ caption, credit, media: asset }) => ({
       id: asset.id,
       url: asset.url,
@@ -546,6 +555,44 @@ export async function getPublishedSlugs(limit = 100) {
   });
 
   return rows.map((row) => row.slug);
+}
+
+// For sitemap.ts — needs lastmod per article, not just the slug.
+export async function getSitemapArticles(limit = 5000) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(tags.articles);
+
+  const rows = await prisma.article.findMany({
+    where: publishedWhere(),
+    orderBy: { publishedAt: "desc" },
+    take: limit,
+    select: { slug: true, publishedAt: true, updatedAt: true },
+  });
+
+  return rows.map((row) => ({
+    slug: row.slug,
+    publishedAt: (row.publishedAt ?? row.updatedAt).toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+}
+
+// For news-sitemap.xml/route.ts — Google News only wants the last 48h and
+// needs the title alongside the slug, which getPublishedSlugs doesn't carry.
+export async function getNewsSitemapArticles(hours = 48, limit = 1000) {
+  const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+  const rows = await prisma.article.findMany({
+    where: { ...publishedWhere(), publishedAt: { gte: since } },
+    orderBy: { publishedAt: "desc" },
+    take: limit,
+    select: { slug: true, title: true, publishedAt: true },
+  });
+
+  return rows.map((row) => ({
+    slug: row.slug,
+    title: row.title,
+    publishedAt: (row.publishedAt ?? new Date()).toISOString(),
+  }));
 }
 
 export async function getCategorySlugs() {

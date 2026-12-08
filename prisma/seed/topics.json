@@ -1,0 +1,38 @@
+[
+  {
+    "slug": "masa-depan",
+    "name": "Masa Depan",
+    "tagline": "Gagasan yang membentuk dekade berikutnya",
+    "description": "Laporan mendalam tentang sains, teknologi, dan gagasan yang sedang mengubah cara kita bekerja, bergerak, dan hidup bersama.",
+    "accentColor": "#0f766e",
+    "isFeatured": true,
+    "order": 1
+  },
+  {
+    "slug": "bumi-dan-iklim",
+    "name": "Bumi & Iklim",
+    "tagline": "Planet yang berubah, pilihan yang mendesak",
+    "description": "Liputan krisis iklim, transisi energi, dan upaya menjaga keanekaragaman hayati di Nusantara serta dunia.",
+    "accentColor": "#15803d",
+    "isFeatured": true,
+    "order": 2
+  },
+  {
+    "slug": "kesehatan",
+    "name": "Kesehatan",
+    "tagline": "Tubuh, pikiran, dan ilmu di baliknya",
+    "description": "Panduan berbasis bukti seputar kesehatan fisik dan mental, beserta kebijakan layanan kesehatan yang memengaruhinya.",
+    "accentColor": "#b45309",
+    "isFeatured": false,
+    "order": 3
+  },
+  {
+    "slug": "jelajah",
+    "name": "Jelajah",
+    "tagline": "Perjalanan, tempat, dan orang-orangnya",
+    "description": "Kisah perjalanan dari pelosok Nusantara hingga kota besar dunia, lengkap dengan budaya dan kulinernya.",
+    "accentColor": "#1d4ed8",
+    "isFeatured": true,
+    "order": 4
+  }
+]

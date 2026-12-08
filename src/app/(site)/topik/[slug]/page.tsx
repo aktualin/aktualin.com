@@ -17,9 +17,30 @@ export async function generateMetadata({
   const { slug } = await params;
   const [topic, strings] = await Promise.all([getTopic(slug), getStrings()]);
   if (!topic) return { title: strings["topic.notFound"] };
+
+  const url = `/topik/${topic.slug}`;
+  const description = topic.description ?? topic.tagline ?? undefined;
   return {
     title: topic.name,
-    description: topic.description ?? topic.tagline ?? undefined,
+    description,
+    alternates: { canonical: url },
+    robots: { index: true, follow: true },
+    openGraph: {
+      title: topic.name,
+      description,
+      url,
+      siteName: strings["seo.site.name"],
+      locale: "id_ID",
+      type: "website",
+      images: topic.heroImageUrl ? [topic.heroImageUrl] : undefined,
+    },
+    twitter: {
+      card: topic.heroImageUrl ? "summary_large_image" : "summary",
+      site: strings["seo.twitter.handle"],
+      title: topic.name,
+      description,
+      images: topic.heroImageUrl ? [topic.heroImageUrl] : undefined,
+    },
   };
 }
 

@@ -1,0 +1,75 @@
+{
+  "categories": [
+    {
+      "slug": "berita",
+      "name": "Berita",
+      "description": "Berita utama dan peristiwa terbaru dari seluruh Indonesia.",
+      "order": 1
+    },
+    {
+      "slug": "dunia",
+      "name": "Dunia",
+      "description": "Perkembangan terkini dari berbagai belahan dunia.",
+      "order": 2
+    },
+    {
+      "slug": "olahraga",
+      "name": "Olahraga",
+      "description": "Sepak bola, bulu tangkis, dan cabang olahraga lainnya.",
+      "order": 3
+    },
+    {
+      "slug": "bisnis",
+      "name": "Bisnis",
+      "description": "Ekonomi, pasar modal, dan dunia usaha.",
+      "order": 4
+    },
+    {
+      "slug": "teknologi",
+      "name": "Teknologi",
+      "description": "Inovasi, gawai, dan kebijakan digital.",
+      "order": 5
+    },
+    {
+      "slug": "hiburan",
+      "name": "Hiburan",
+      "description": "Musik, film, dan panggung pertunjukan.",
+      "order": 6
+    },
+    {
+      "slug": "budaya",
+      "name": "Budaya",
+      "description": "Seni, tradisi, dan kehidupan masyarakat.",
+      "order": 7
+    },
+    {
+      "slug": "gaya-hidup",
+      "name": "Gaya Hidup",
+      "description": "Kesehatan, kuliner, perjalanan, dan tren hidup.",
+      "order": 8
+    }
+  ],
+  "children": [
+    {
+      "slug": "sepak-bola",
+      "name": "Sepak Bola",
+      "description": "Liga domestik dan tim nasional.",
+      "order": 1,
+      "parentSlug": "olahraga"
+    },
+    {
+      "slug": "bulu-tangkis",
+      "name": "Bulu Tangkis",
+      "description": "Turnamen dan pebulutangkis Indonesia.",
+      "order": 2,
+      "parentSlug": "olahraga"
+    },
+    {
+      "slug": "pasar-modal",
+      "name": "Pasar Modal",
+      "description": "Indeks, saham, dan obligasi.",
+      "order": 1,
+      "parentSlug": "bisnis"
+    }
+  ]
+}

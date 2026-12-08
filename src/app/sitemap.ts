@@ -1,0 +1,39 @@
+import type { MetadataRoute } from "next";
+import { getCategorySlugs, getSitemapArticles, getTopicSlugs } from "@/lib/content";
+import { siteUrl } from "@/lib/seo";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = siteUrl();
+  const [articles, categorySlugs, topicSlugs] = await Promise.all([
+    getSitemapArticles(),
+    getCategorySlugs(),
+    getTopicSlugs(),
+  ]);
+
+  const staticEntries: MetadataRoute.Sitemap = [
+    { url: `${base}/`, changeFrequency: "hourly", priority: 1 },
+    { url: `${base}/cari`, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${base}/topik`, changeFrequency: "daily", priority: 0.6 },
+  ];
+
+  const categoryEntries: MetadataRoute.Sitemap = categorySlugs.map((slug) => ({
+    url: `${base}/${slug}`,
+    changeFrequency: "hourly",
+    priority: 0.8,
+  }));
+
+  const topicEntries: MetadataRoute.Sitemap = topicSlugs.map((slug) => ({
+    url: `${base}/topik/${slug}`,
+    changeFrequency: "daily",
+    priority: 0.6,
+  }));
+
+  const articleEntries: MetadataRoute.Sitemap = articles.map((article) => ({
+    url: `${base}/artikel/${article.slug}`,
+    lastModified: article.updatedAt,
+    changeFrequency: "daily",
+    priority: 0.9,
+  }));
+
+  return [...staticEntries, ...categoryEntries, ...topicEntries, ...articleEntries];
+}

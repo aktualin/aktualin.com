@@ -1,0 +1,149 @@
+[
+  {
+    "placement": "FOOTER",
+    "heading": "Tentang Aktualin",
+    "order": 1,
+    "items": [
+      {
+        "label": "Tentang Kami",
+        "href": "/"
+      },
+      {
+        "label": "Redaksi",
+        "href": "/"
+      },
+      {
+        "label": "Pedoman Media Siber",
+        "href": "/"
+      },
+      {
+        "label": "Karier",
+        "href": "/"
+      }
+    ]
+  },
+  {
+    "placement": "FOOTER",
+    "heading": "Bantuan",
+    "order": 2,
+    "items": [
+      {
+        "label": "Kontak",
+        "href": "/"
+      },
+      {
+        "label": "Kirim Tip Berita",
+        "href": "/"
+      },
+      {
+        "label": "Pasang Iklan",
+        "href": "/"
+      },
+      {
+        "label": "Berlangganan",
+        "href": "/"
+      }
+    ]
+  },
+  {
+    "placement": "FOOTER",
+    "heading": "Ketentuan",
+    "order": 3,
+    "items": [
+      {
+        "label": "Kebijakan Privasi",
+        "href": "/"
+      },
+      {
+        "label": "Syarat & Ketentuan",
+        "href": "/"
+      },
+      {
+        "label": "Kebijakan Kuki",
+        "href": "/"
+      },
+      {
+        "label": "Hak Jawab",
+        "href": "/"
+      }
+    ]
+  },
+  {
+    "placement": "SOCIAL",
+    "heading": null,
+    "order": 1,
+    "items": [
+      {
+        "label": "Facebook",
+        "href": "https://www.facebook.com",
+        "icon": "facebook",
+        "isExternal": true
+      },
+      {
+        "label": "X",
+        "href": "https://x.com",
+        "icon": "x",
+        "isExternal": true
+      },
+      {
+        "label": "Instagram",
+        "href": "https://www.instagram.com",
+        "icon": "instagram",
+        "isExternal": true
+      },
+      {
+        "label": "YouTube",
+        "href": "https://www.youtube.com",
+        "icon": "youtube",
+        "isExternal": true
+      },
+      {
+        "label": "WhatsApp",
+        "href": "https://wa.me",
+        "icon": "whatsapp",
+        "isExternal": true
+      }
+    ]
+  },
+  {
+    "placement": "UTILITY",
+    "heading": null,
+    "order": 1,
+    "items": [
+      {
+        "label": "Topik",
+        "href": "/topik"
+      }
+    ]
+  },
+  {
+    "placement": "SHARE",
+    "heading": null,
+    "order": 1,
+    "items": [
+      {
+        "label": "Facebook",
+        "href": "https://www.facebook.com/sharer/sharer.php?u={url}",
+        "icon": "facebook",
+        "isExternal": true
+      },
+      {
+        "label": "X",
+        "href": "https://twitter.com/intent/tweet?url={url}&text={title}",
+        "icon": "x",
+        "isExternal": true
+      },
+      {
+        "label": "WhatsApp",
+        "href": "https://wa.me/?text={title}%20{url}",
+        "icon": "whatsapp",
+        "isExternal": true
+      },
+      {
+        "label": "Salin Tautan",
+        "href": "copy",
+        "icon": "copy"
+      }
+    ]
+  }
+]
