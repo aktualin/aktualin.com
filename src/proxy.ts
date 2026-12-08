@@ -24,24 +24,7 @@ function redirectWith(path: string, request: NextRequest, base: NextResponse) {
 }
 
 export async function proxy(request: NextRequest) {
-  const canonicalUrl = new URL(request.url);
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const headerHost = request.headers.get("host")?.split(":")[0]?.trim();
-  const host = (forwardedHost || headerHost || canonicalUrl.hostname).toLowerCase();
-  const isLocalHost =
-    host === "localhost" ||
-    host === "127.0.0.1" ||
-    host === "::1";
-
-  if (!isLocalHost && (host === "www.aktualin.com" || (host === "aktualin.com" && forwardedProto === "http"))) {
-    canonicalUrl.protocol = "https:";
-    canonicalUrl.hostname = "aktualin.com";
-    canonicalUrl.port = "";
-    return NextResponse.redirect(canonicalUrl, 301);
-  }
-
-  const { pathname } = canonicalUrl;
+  const { pathname } = request.nextUrl;
   if (!pathname.startsWith("/admin") && !pathname.startsWith("/users")) {
     return NextResponse.next();
   }
