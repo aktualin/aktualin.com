@@ -19,6 +19,8 @@ import { MostReadList } from "@/app/components/most-read-list";
 import { ShareRow } from "@/app/components/share-row";
 import { authorSlug } from "@/lib/seo";
 
+export const instant = false;
+
 export async function generateStaticParams() {
   const slugs = await getPublishedSlugs(50);
   return slugs.map((slug) => ({ slug }));
