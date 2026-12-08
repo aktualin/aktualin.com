@@ -57,26 +57,36 @@ src/lib/storage.ts          Klien S3 untuk Supabase Storage (media).
 
 ## Autentikasi
 
-Login memakai **Sign in with Vercel** (OAuth 2.0 + OIDC, PKCE S256). Tidak ada
-kata sandi yang disimpan. Identitas (`sub`, email, nama) berasal dari Vercel;
-role dan metadata tetap di tabel `User` di Postgres.
+Login memakai **Supabase Auth, email + password**. Tidak ada SSO.
+
+- Identitas, kata sandi, konfirmasi email dan sesi disimpan Supabase di
+  `auth.users` / `auth.sessions` — semua akun terlihat di dashboard
+  **Authentication → Users**.
+- Tabel `public."User"` hanya metadata, dengan `id` = UUID user Supabase:
+  role, nama, byline, bio, avatar, status aktif, `lastLoginAt`.
+- Sesi memakai cookie Supabase (`@supabase/ssr`); `src/proxy.ts` yang memperbarui
+  token, `src/lib/auth/dal.ts` yang memutuskan siapa boleh masuk ke mana.
+
+Pintu masuk:
 
 - `/admin/login` — panel redaksi (`ADMIN`, `WRITER`, `REVIEWER`).
 - `/users/signin` — akun pembaca (`CUSTOMER`).
 
-Alurnya: `/api/auth/authorize` → halaman Vercel → `/api/auth/callback`.
-Callback menautkan `vercelUserId` ke baris `User` yang emailnya cocok
-(**invite-only**: email tak dikenal ditolak), lalu membuat sesi JWT + refresh
-token milik aplikasi sendiri.
-
-Membuat admin pertama:
+Akun harus punya metadata row; email tanpa row akan ditolak saat login
+(invite-only). Admin membuat akun dari `/admin/users` (email + kata sandi), atau
+lewat skrip:
 
 ```bash
-npm run user:admin -- nama@email.com "Nama Lengkap"
+npm run user:admin -- nama@email.com "Nama Lengkap" "kata-sandi-awal"
 ```
 
-Lalu login lewat `/admin/login` memakai akun Vercel dengan email tersebut.
-Variabel yang dibutuhkan ada di `.env.example` (`NEXT_PUBLIC_VERCEL_APP_CLIENT_ID`,
-`VERCEL_APP_CLIENT_SECRET`, `JWT_SECRET`). App OAuth dibuat di Vercel:
-**Team Settings → Apps → Create**, scope `openid email profile`, callback
-`http://localhost:3000/api/auth/callback` dan domain produksi.
+Untuk memindahkan baris `User` lama ke Supabase Auth (sekaligus menuliskan
+kata sandi sementara ke `prisma/user-credentials.local.txt`):
+
+```bash
+npm run user:migrate
+```
+
+Variabel yang dibutuhkan ada di `.env.example`
+(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`).

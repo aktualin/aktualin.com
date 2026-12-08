@@ -1,18 +1,17 @@
 import "server-only";
-import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import type { UserRole } from "@/generated/prisma/enums";
-import { readAccessClaims } from "./session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { homePathFor } from "./roles";
 
 // The Data Access Layer. Every admin page, Server Action and Route Handler asks
 // this module who is calling; nothing else is allowed to trust a cookie.
 //
-// It only ever reads the short-lived access token. When that token has expired,
-// proxy.ts has already rotated the refresh token and written a fresh access
-// cookie onto the forwarded request before this code runs, so a valid session
-// never falls through to the login redirect here.
+// Supabase Auth owns identity: `supabase.auth.getUser()` validates the session
+// JWT against the auth server (not just the cookie). The `User` row is pure
+// metadata keyed by the same UUID, so role, name and avatar live in Postgres
+// while the credential and sessions live in `auth.users`.
 
 export interface CurrentUser {
   id: string;
@@ -22,29 +21,27 @@ export interface CurrentUser {
 }
 
 async function lookupCurrentUser(): Promise<CurrentUser | null> {
-  "use cache: private";
-  cacheLife("minutes");
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
 
-  const claims = await readAccessClaims();
-  if (!claims) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { id: claims.sub },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      isActive: true,
-      sessionVersion: true,
-    },
+  const profile = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { id: true, email: true, name: true, role: true, isActive: true },
   });
 
-  // A missing row, a deactivated account or a bumped sessionVersion all mean the
-  // token is no longer good, even if it has not expired yet.
-  if (!user || !user.isActive || user.sessionVersion !== claims.v) return null;
+  // No metadata row (deleted by an admin) or a deactivated account means the
+  // session is no longer welcome, even though Supabase still considers it valid.
+  if (!profile || !profile.isActive) return null;
 
-  return { id: user.id, email: user.email, name: user.name, role: user.role };
+  return {
+    id: profile.id,
+    email: profile.email,
+    name: profile.name,
+    role: profile.role,
+  };
 }
 
 // Same lookup, but without a redirect. Reader pages use this so they can send

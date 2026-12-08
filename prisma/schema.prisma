@@ -49,56 +49,29 @@ enum LinkPlacement {
   SHARE
 }
 
+// Metadata only: the credential, email confirmation and sessions live in
+// Supabase Auth (`auth.users`). `id` is that same auth user UUID, so this table
+// is a profile row keyed one-to-one to the identity — role, byline, bio, avatar.
 model User {
-  id           String    @id @default(cuid())
-  // Identity comes from Sign in with Vercel; this is the OIDC `sub` claim and
-  // the only stable key. Email is the invite/link key: an admin creates the row
-  // first, and the first Vercel login with that email binds the account.
-  vercelUserId String?   @unique
-  email        String    @unique
-  name         String
+  id        String    @id
+  email     String    @unique
+  name      String
   // Byline title shown to readers, e.g. "Koresponden Politik".
-  title        String?
-  bio          String?
-  avatarId     String?
-  role         UserRole  @default(WRITER)
-  // Bumped when an admin forces a logout or changes a role; embedded in the
-  // JWT and compared on every request, so old tokens die immediately.
-  sessionVersion Int      @default(0)
-  isActive     Boolean   @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  title     String?
+  bio       String?
+  avatarId  String?
+  role      UserRole  @default(WRITER)
+  isActive  Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   articles         Article[]    @relation("ArticleAuthor")
   reviewedArticles Article[]    @relation("ArticleReviewer")
   avatar           MediaAsset?  @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
   uploads          MediaAsset[] @relation("MediaUploader")
-  refreshTokens    RefreshToken[]
 
   @@index([role])
-}
-
-// Opaque, rotating refresh tokens. The short-lived access JWT is stateless and
-// verified without a database hit; this table is the durable half that can be
-// revoked. Only a SHA-256 of the secret is stored, so a database leak cannot be
-// replayed. On each use the row is revoked and `replacedById` points at its
-// successor, which lets us detect reuse of an already-rotated token (theft) and
-// burn the whole chain.
-model RefreshToken {
-  id           String    @id @default(cuid())
-  userId       String
-  tokenHash    String    @unique
-  expiresAt    DateTime
-  revokedAt    DateTime?
-  replacedById String?
-  userAgent    String?
-  createdAt    DateTime  @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([expiresAt])
 }
 
 model Category {
@@ -171,8 +144,10 @@ model Article {
   coverId    String?
 
   category Category    @relation(fields: [categoryId], references: [id])
-  author   User        @relation("ArticleAuthor", fields: [authorId], references: [id])
-  reviewer User?       @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  // onUpdate: Cascade lets the one-off Supabase Auth migration rewrite User.id
+  // to the auth UUID without first dropping every foreign key by hand.
+  author   User        @relation("ArticleAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
+  reviewer User?       @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   cover    MediaAsset? @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
   media    ArticleMedia[]
   topics   Topic[]     @relation("ArticleTopics")
@@ -209,7 +184,7 @@ model MediaAsset {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  uploadedBy  User?          @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedBy  User?          @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   articleMedia ArticleMedia[]
   coverOf      Article[]      @relation("ArticleCover")
   topicHeroOf  Topic[]        @relation("TopicHero")

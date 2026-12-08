@@ -2,6 +2,7 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { createClient } from "@supabase/supabase-js";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { markdownToPlainText } from "../src/lib/markdown/plain-text";
 import { STRING_DEFAULTS, stringGroup } from "../src/lib/strings";
@@ -18,6 +19,33 @@ import {
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
+
+// Seeding is destructive and creates the demo accounts in Supabase Auth too, so
+// they can actually sign in. This password is for local/demo data only.
+const SEED_PASSWORD = process.env.SEED_USER_PASSWORD ?? "aktualin-dev-2026";
+
+function supabaseAdmin() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not set");
+  }
+  return createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+
+async function deleteAllAuthUsers() {
+  const supabase = supabaseAdmin();
+  for (;;) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 200 });
+    if (error) throw error;
+    if (data.users.length === 0) break;
+    for (const user of data.users) {
+      await supabase.auth.admin.deleteUser(user.id).catch(() => null);
+    }
+  }
+}
 
 // Written by scripts/migrate-seed-images-to-r2.ts and committed, so re-seeding
 // never re-downloads anything or touches the bucket.
@@ -960,6 +988,7 @@ function buildContent(article: SeedArticle): string {
 
 async function main() {
   console.log("Membersihkan data lama...");
+  await deleteAllAuthUsers();
   await prisma.articleMedia.deleteMany();
   await prisma.article.deleteMany();
   await prisma.topic.deleteMany();
@@ -1021,12 +1050,27 @@ async function main() {
   }
 
   console.log("Menulis pengguna, kategori, dan topik...");
+  const supabase = supabaseAdmin();
   const userRecords = new Map<string, string>();
   for (const user of users) {
     const { avatarUrl: _avatarUrl, ...data } = user;
     const avatar = AVATARS.find((entry) => entry.email === user.email);
+
+    // Identity lives in Supabase Auth; the row below is metadata keyed by it.
+    const { data: authData, error } = await supabase.auth.admin.createUser({
+      email: user.email,
+      password: SEED_PASSWORD,
+      email_confirm: true,
+      user_metadata: { name: user.name },
+    });
+    if (error) throw new Error(`createUser ${user.email}: ${error.message}`);
+
     const created = await prisma.user.create({
-      data: { ...data, avatarId: avatar ? mediaId(avatar.handle) : null },
+      data: {
+        ...data,
+        id: authData.user.id,
+        avatarId: avatar ? mediaId(avatar.handle) : null,
+      },
     });
     userRecords.set(created.email, created.id);
   }

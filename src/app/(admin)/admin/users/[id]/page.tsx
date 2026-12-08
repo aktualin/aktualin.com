@@ -25,7 +25,7 @@ export default async function EditUserPage({ params }: PageProps<"/admin/users/[
         role: true,
         avatarId: true,
         isActive: true,
-        vercelUserId: true,
+        lastLoginAt: true,
       },
     }),
     prisma.mediaAsset.findMany({
@@ -41,7 +41,11 @@ export default async function EditUserPage({ params }: PageProps<"/admin/users/[
     <div className="max-w-2xl">
       <AdminHeader
         title="Ubah pengguna"
-        description={`${user.email} · ${user.vercelUserId ? "tertaut Vercel" : "belum tertaut Vercel"}`}
+        description={`${user.email} · ${
+          user.lastLoginAt
+            ? `terakhir masuk ${user.lastLoginAt.toLocaleDateString("id-ID")}`
+            : "belum pernah masuk"
+        }`}
       />
       <div className="rounded-xl border border-line bg-surface p-6">
         <UserForm

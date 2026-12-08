@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { DeleteButton } from "../components/delete-button";
 import { AdminHeader } from "../components/admin-shell";
-import { deleteUserAction, unlinkVercelAction } from "./actions";
+import { deleteUserAction, revokeSessionsAction } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Administrator",
@@ -34,15 +34,15 @@ const ERRORS: Record<string, string> = {
 
 const NOTICES: Record<string, string> = {
   saved: "Pengguna disimpan.",
-  unlinked: "Tautan Vercel dilepas. Login berikutnya akan menautkan ulang lewat email.",
+  sessions: "Semua sesi pengguna itu sudah dikeluarkan.",
 };
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   await connection();
   await requireRole("ADMIN");
-  const { error, saved, unlinked } = await searchParams;
+  const { error, saved, sessions } = await searchParams;
   const errorKey = Array.isArray(error) ? error[0] : error;
-  const noticeKey = saved ? "saved" : unlinked ? "unlinked" : null;
+  const noticeKey = saved ? "saved" : sessions ? "sessions" : null;
 
   const users = await prisma.user.findMany({
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
@@ -52,7 +52,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       email: true,
       role: true,
       isActive: true,
-      vercelUserId: true,
+      lastLoginAt: true,
       _count: { select: { articles: true } },
     },
   });
@@ -108,21 +108,21 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                     <Badge variant={user.isActive ? "default" : "secondary"}>
                       {user.isActive ? "Aktif" : "Nonaktif"}
                     </Badge>
-                    <Badge variant={user.vercelUserId ? "outline" : "secondary"}>
-                      {user.vercelUserId ? "Tertaut Vercel" : "Belum tertaut"}
-                    </Badge>
+                    {user.lastLoginAt ? (
+                      <Badge variant="outline">Pernah masuk</Badge>
+                    ) : (
+                      <Badge variant="secondary">Belum masuk</Badge>
+                    )}
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-2">
-                    {user.vercelUserId && (
-                      <form action={unlinkVercelAction}>
-                        <input type="hidden" name="id" value={user.id} />
-                        <Button type="submit" variant="outline" size="sm">
-                          Lepas tautan
-                        </Button>
-                      </form>
-                    )}
+                    <form action={revokeSessionsAction}>
+                      <input type="hidden" name="id" value={user.id} />
+                      <Button type="submit" variant="outline" size="sm">
+                        Keluarkan sesi
+                      </Button>
+                    </form>
                     <DeleteButton
                       action={deleteUserAction}
                       id={user.id}

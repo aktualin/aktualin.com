@@ -1,23 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  ACCESS_MAX_AGE_SECONDS,
-  REFRESH_COOKIE,
-  REFRESH_MAX_AGE_SECONDS,
-  SESSION_COOKIE,
-  verifyAccessToken,
-} from "@/lib/auth/token";
-import { rotateRefreshToken } from "@/lib/auth/refresh";
+import { createServerClient } from "@supabase/ssr";
+import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/config";
 
-// The gate AND the refresh point for the signed-in areas.
+// The gate AND the session-refresh point for the signed-in areas.
 //
-// A valid access token passes straight through. An expired one is transparently
-// re-minted from the refresh token here — the one place that can both read the
-// request and write cookies onto the response — and the new access token is
-// forwarded onto the request so the page that renders next already sees it.
-// `requireRole`/`getCurrentUser` in src/lib/auth/dal.ts still make the real
-// authorization decision on every page, action and route handler.
-
-const isProd = process.env.NODE_ENV === "production";
+// Supabase Auth stores the session in cookies. This middleware is the only place
+// that can both read the request and write cookies onto the response, so it is
+// where an expired access token is exchanged for a fresh one. The real
+// authorization decision (role, deactivation) still happens per request in
+// src/lib/auth/dal.ts.
 
 const PUBLIC_PATHS = new Set(["/admin/login", "/users/signin"]);
 
@@ -25,56 +16,53 @@ function signInPath(pathname: string) {
   return pathname.startsWith("/users") ? "/users/signin" : "/admin/login";
 }
 
-function clearAndRedirect(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const login = new URL(signInPath(pathname), request.url);
-  if (pathname !== "/admin" && pathname !== "/users") {
-    login.searchParams.set("next", pathname);
-  }
-  const res = NextResponse.redirect(login);
-  res.cookies.delete(SESSION_COOKIE);
-  res.cookies.delete({ name: REFRESH_COOKIE, path: "/" });
-  res.cookies.delete({ name: REFRESH_COOKIE, path: "/admin" });
+function redirectWith(path: string, request: NextRequest, base: NextResponse) {
+  const res = NextResponse.redirect(new URL(path, request.url));
+  // Preserve any refreshed/cleared auth cookies written by setAll below.
+  for (const cookie of base.cookies.getAll()) res.cookies.set(cookie);
   return res;
 }
 
 export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+
+  const supabase = createServerClient(supabaseUrl(), supabasePublishableKey(), {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(items) {
+        for (const { name, value } of items) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of items) {
+          response.cookies.set(name, value, options);
+        }
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { pathname } = request.nextUrl;
 
-  // The sign-in pages must stay reachable without a session.
-  if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
-
-  const access = request.cookies.get(SESSION_COOKIE)?.value;
-  if (access && (await verifyAccessToken(access))) {
-    return NextResponse.next();
+  // Sign-in pages stay reachable without a session, and an already signed-in
+  // visitor is sent to the area they asked for.
+  if (PUBLIC_PATHS.has(pathname)) {
+    if (!user) return response;
+    return redirectWith(signInPath(pathname) === "/users/signin" ? "/users" : "/admin", request, response);
   }
 
-  // Access token missing or expired: try to rotate the refresh token.
-  const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
-  if (!refresh) return clearAndRedirect(request);
+  if (!user) {
+    const login = new URL(signInPath(pathname), request.url);
+    if (pathname !== "/admin" && pathname !== "/users") {
+      login.searchParams.set("next", pathname);
+    }
+    return redirectWith(`${login.pathname}${login.search}`, request, response);
+  }
 
-  const rotated = await rotateRefreshToken(refresh, request.headers.get("user-agent"));
-  if (!rotated) return clearAndRedirect(request);
-
-  // Forward the fresh access token onto the request so the downstream render
-  // reads it, and set both renewed cookies on the response for the browser.
-  request.cookies.set(SESSION_COOKIE, rotated.accessToken);
-  const res = NextResponse.next({ request });
-  res.cookies.set(SESSION_COOKIE, rotated.accessToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: ACCESS_MAX_AGE_SECONDS,
-  });
-  res.cookies.set(REFRESH_COOKIE, rotated.refresh.cookieValue, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: REFRESH_MAX_AGE_SECONDS,
-  });
-  return res;
+  return response;
 }
 
 export const config = {

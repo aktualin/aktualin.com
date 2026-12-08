@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requireRole } from "@/lib/auth/dal";
-import { revokeAllForUser } from "@/lib/auth/refresh";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { refreshArticles } from "@/lib/revalidate";
 
 const schema = z.object({
@@ -31,6 +31,15 @@ async function wouldRemoveLastAdmin(userId: string) {
   return target?.role === "ADMIN" && target.isActive;
 }
 
+// Killing the Supabase sessions is how a forced logout works now: the access
+// token is valid for an hour, but deleting its session row also deletes the
+// refresh token that could renew it.
+async function revokeSessions(userId: string) {
+  await prisma
+    .$executeRaw`delete from auth.sessions where user_id = ${userId}::uuid`
+    .catch(() => null);
+}
+
 export async function saveUserAction(
   _previous: UserFormState,
   formData: FormData,
@@ -53,6 +62,14 @@ export async function saveUserAction(
   const input = parsed.data;
   const email = input.email.toLowerCase();
   const isActive = formData.get("isActive") === "on";
+  const password = String(formData.get("password") ?? "").trim();
+
+  if (password && password.length < 8) {
+    return { error: "Kata sandi minimal 8 karakter." };
+  }
+  if (!input.id && !password) {
+    return { error: "Kata sandi wajib diisi untuk akun baru." };
+  }
 
   const emailClash = await prisma.user.findFirst({
     where: { email, ...(input.id ? { id: { not: input.id } } : {}) },
@@ -80,49 +97,82 @@ export async function saveUserAction(
         : undefined,
   };
 
-  if (input.id) {
-    const existing = await prisma.user.findUnique({
-      where: { id: input.id },
-      select: { role: true, isActive: true },
-    });
-    if (!existing) return { error: "Pengguna tidak ditemukan." };
+  const supabase = createSupabaseAdminClient();
 
-    await prisma.user.update({
-      where: { id: input.id },
-      data: base,
+  if (!input.id) {
+    // Supabase Auth holds the credential; the metadata row is keyed by the auth
+    // UUID it returns.
+    const { data, error } = await supabase.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { name: input.name },
     });
-
-    // A role change or deactivation must cut existing sessions immediately,
-    // because the access token still carries the old role.
-    const accessChanged = existing.role !== input.role || existing.isActive !== isActive;
-    if (accessChanged) {
-      await prisma.user.update({
-        where: { id: input.id },
-        data: { sessionVersion: { increment: 1 } },
-      });
-      await revokeAllForUser(input.id);
+    if (error) {
+      return {
+        error: /registered|already/i.test(error.message)
+          ? "Email itu sudah terdaftar di Supabase Auth."
+          : `Gagal membuat akun: ${error.message}`,
+      };
     }
-  } else {
-    // Invite-only: the row exists before the person ever signs in. Their first
-    // Sign in with Vercel whose email matches this row binds the identity.
-    await prisma.user.create({ data: base });
+
+    try {
+      await prisma.user.create({ data: { id: data.user.id, ...base } });
+    } catch {
+      // Roll the auth user back so a half-created account cannot sign in.
+      await supabase.auth.admin.deleteUser(data.user.id).catch(() => null);
+      return { error: "Gagal menyimpan profil pengguna." };
+    }
+
+    refreshArticles();
+    redirect("/admin/users?saved=1");
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { id: input.id },
+    select: { email: true, role: true, isActive: true },
+  });
+  if (!existing) return { error: "Pengguna tidak ditemukan." };
+
+  // Auth first, metadata second: a rejected email or weak password must not
+  // leave the two sides disagreeing.
+  if (existing.email !== email) {
+    const { error } = await supabase.auth.admin.updateUserById(input.id, {
+      email,
+      email_confirm: true,
+    });
+    if (error) {
+      return {
+        error: /registered|already/i.test(error.message)
+          ? "Email itu sudah terdaftar di Supabase Auth."
+          : `Gagal mengubah email: ${error.message}`,
+      };
+    }
+  }
+
+  if (password) {
+    const { error } = await supabase.auth.admin.updateUserById(input.id, { password });
+    if (error) return { error: `Gagal mengubah kata sandi: ${error.message}` };
+  }
+
+  await prisma.user.update({ where: { id: input.id }, data: base });
+
+  // Deactivation must end any live session immediately; a role change is read
+  // from this table on the next request, so it needs no extra step.
+  if (existing.isActive && !isActive) {
+    await revokeSessions(input.id);
   }
 
   refreshArticles();
   redirect("/admin/users?saved=1");
 }
 
-export async function unlinkVercelAction(formData: FormData) {
+export async function revokeSessionsAction(formData: FormData) {
   await requireRole("ADMIN");
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-
-  await prisma.user.update({
-    where: { id },
-    data: { vercelUserId: null, sessionVersion: { increment: 1 } },
-  });
-  await revokeAllForUser(id);
-  redirect("/admin/users?unlinked=1");
+  await revokeSessions(id);
+  redirect("/admin/users?sessions=1");
 }
 
 export async function deleteUserAction(formData: FormData) {
@@ -139,10 +189,13 @@ export async function deleteUserAction(formData: FormData) {
   const authored = await prisma.article.count({ where: { authorId: id } });
   if (authored > 0) {
     await prisma.user.update({ where: { id }, data: { isActive: false } });
-    await revokeAllForUser(id);
+    await revokeSessions(id);
     redirect("/admin/users?error=deactivated");
   }
 
   await prisma.user.delete({ where: { id } }).catch(() => null);
+  await createSupabaseAdminClient()
+    .auth.admin.deleteUser(id)
+    .catch(() => null);
   redirect("/admin/users");
 }

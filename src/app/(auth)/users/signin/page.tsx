@@ -2,8 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getStrings } from "@/lib/settings";
-import { authErrorMessage } from "@/lib/auth/messages";
-import { VercelSignInButton } from "../../components/vercel-sign-in-button";
+import { SignInForm } from "../../components/sign-in-form";
 
 export const instant = false;
 
@@ -16,9 +15,6 @@ export default async function UserSignInPage({ searchParams }: PageProps<"/users
   await connection();
   const strings = await getStrings();
   const params = await searchParams;
-  const error = authErrorMessage(
-    Array.isArray(params.error) ? params.error[0] : params.error,
-  );
   const next = Array.isArray(params.next) ? params.next[0] : params.next;
 
   return (
@@ -30,19 +26,10 @@ export default async function UserSignInPage({ searchParams }: PageProps<"/users
         </Link>
         <h1 className="mt-6 text-lg font-semibold">Masuk ke akun Anda</h1>
         <p className="mt-1 mb-6 text-sm text-ink-muted">
-          Masuk dengan akun Vercel. Akun pembaca dikelola oleh redaksi.
+          Gunakan email dan kata sandi yang diberikan redaksi.
         </p>
 
-        {error && (
-          <p
-            role="alert"
-            className="mb-4 rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-sm font-medium text-brand"
-          >
-            {error}
-          </p>
-        )}
-
-        <VercelSignInButton audience="users" next={next} />
+        <SignInForm audience="users" next={next} />
 
         <p className="mt-6 text-xs text-ink-muted">
           Anggota redaksi?{" "}

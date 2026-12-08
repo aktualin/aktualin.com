@@ -11,13 +11,16 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "media:migrate": "tsx scripts/migrate-seed-images.ts",
-    "user:admin": "tsx scripts/bootstrap-admin.ts"
+    "user:admin": "tsx scripts/bootstrap-admin.ts",
+    "user:migrate": "tsx scripts/migrate-users-to-supabase-auth.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
     "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dotenv": "^18.0.10",

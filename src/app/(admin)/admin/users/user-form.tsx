@@ -85,19 +85,22 @@ export function UserForm({
         />
       </div>
 
-      <div className="rounded-lg border border-line bg-surface-muted px-4 py-3 text-xs text-ink-muted">
-        {isNew ? (
-          <>
-            Tidak ada kata sandi. Setelah disimpan, orang ini masuk lewat{" "}
-            <strong className="text-ink">Sign in with Vercel</strong> memakai email di
-            atas; akun akan tertaut otomatis pada login pertama.
-          </>
-        ) : (
-          <>
-            Login memakai <strong className="text-ink">Sign in with Vercel</strong>. Mengubah
-            peran atau menonaktifkan akun akan langsung mencabut semua sesi aktifnya.
-          </>
-        )}
+      <div className="space-y-2">
+        <Label htmlFor="password">{isNew ? "Kata sandi" : "Kata sandi baru"}</Label>
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required={isNew}
+          minLength={8}
+          placeholder={isNew ? "Minimal 8 karakter" : "Kosongkan jika tidak diubah"}
+        />
+        <p className="text-xs text-ink-muted">
+          {isNew
+            ? "Kredensial disimpan oleh Supabase Auth. Sampaikan kata sandi ini ke pemilik akun."
+            : "Mengisi kolom ini akan mengganti kata sandi dan mengeluarkan semua sesi lama."}
+        </p>
       </div>
 
       <CheckboxField
