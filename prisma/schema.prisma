@@ -28,6 +28,14 @@ enum ArticleStatus {
   ARCHIVED
 }
 
+enum ArticleFormat {
+  STANDARD
+  PHOTO
+  VIDEO
+  INFOGRAPHIC
+  COLUMN
+}
+
 enum MediaKind {
   IMAGE
   VIDEO
@@ -56,6 +64,44 @@ enum PageStatus {
   PUBLISHED
 }
 
+enum ResearchStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ResearchAccess {
+  PUBLIC
+  SUBSCRIBER
+  PAID
+}
+
+enum PurchaseStatus {
+  ACTIVE
+  REFUNDED
+  EXPIRED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+}
+
+enum SearchDocumentType {
+  ARTICLE
+  RESEARCH
+}
+
+enum SearchIndexStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  OUTDATED
+}
+
 // Metadata only: the credential, email confirmation and sessions live in
 // Supabase Auth (`auth.users`). `id` is that same auth user UUID, so this table
 // is a profile row keyed one-to-one to the identity — role, byline, bio, avatar.
@@ -73,10 +119,14 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  articles         Article[]    @relation("ArticleAuthor")
-  reviewedArticles Article[]    @relation("ArticleReviewer")
-  avatar           MediaAsset?  @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
-  uploads          MediaAsset[] @relation("MediaUploader")
+  articles           Article[]          @relation("ArticleAuthor")
+  reviewedArticles   Article[]          @relation("ArticleReviewer")
+  researches         Research[]         @relation("ResearchAuthor")
+  reviewedResearches Research[]         @relation("ResearchReviewer")
+  researchPurchases  ResearchPurchase[]
+  subscriptions      Subscription[]
+  avatar             MediaAsset?        @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
+  uploads            MediaAsset[]       @relation("MediaUploader")
 
   @@index([role])
 }
@@ -94,9 +144,10 @@ model Category {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children Category[] @relation("CategoryTree")
-  articles Article[]
+  parent     Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children   Category[] @relation("CategoryTree")
+  articles   Article[]
+  researches Research[]
 
   @@index([parentId])
   @@index([order])
@@ -136,6 +187,7 @@ model Article {
   // Markdown syntax, directive attributes or URLs.
   contentText String        @default("")
   status      ArticleStatus @default(DRAFT)
+  format      ArticleFormat @default(STANDARD)
   isBreaking  Boolean       @default(false)
   isFeatured  Boolean       @default(false)
   isLive      Boolean       @default(false)
@@ -162,21 +214,143 @@ model Article {
   coverId       String?
   socialImageId String?
 
-  category    Category       @relation(fields: [categoryId], references: [id])
+  category     Category       @relation(fields: [categoryId], references: [id])
   // onUpdate: Cascade lets the one-off Supabase Auth migration rewrite User.id
   // to the auth UUID without first dropping every foreign key by hand.
-  author      User           @relation("ArticleAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
-  reviewer    User?          @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  cover       MediaAsset?    @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
+  author       User           @relation("ArticleAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
+  reviewer     User?          @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cover        MediaAsset?    @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
   // 1.91:1 image for Open Graph/Twitter/WhatsApp previews. Falls back to the
   // cover when unset; portrait covers crop badly in link previews.
-  socialImage MediaAsset?    @relation("ArticleSocialImage", fields: [socialImageId], references: [id], onDelete: SetNull)
-  media       ArticleMedia[]
-  topics      Topic[]        @relation("ArticleTopics")
+  socialImage  MediaAsset?    @relation("ArticleSocialImage", fields: [socialImageId], references: [id], onDelete: SetNull)
+  media        ArticleMedia[]
+  topics       Topic[]        @relation("ArticleTopics")
+  searchChunks SearchChunk[]  @relation("ArticleSearchChunks")
 
   @@index([status, publishedAt])
   @@index([categoryId, publishedAt])
   @@index([authorId])
+  @@index([format, status, publishedAt])
+}
+
+model Research {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  title       String
+  summary     String
+  description String         @default("")
+  content     String         @default("")
+  contentText String         @default("")
+  status      ResearchStatus @default(DRAFT)
+  access      ResearchAccess @default(PAID)
+  price       Int            @default(0)
+  isFeatured  Boolean        @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  categoryId String
+  authorId   String
+  reviewerId String?
+  coverId    String?
+
+  category     Category           @relation(fields: [categoryId], references: [id])
+  author       User               @relation("ResearchAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
+  reviewer     User?              @relation("ResearchReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cover        MediaAsset?        @relation("ResearchCover", fields: [coverId], references: [id], onDelete: SetNull)
+  purchases    ResearchPurchase[]
+  searchChunks SearchChunk[]      @relation("ResearchSearchChunks")
+
+  @@index([status, publishedAt])
+  @@index([categoryId, publishedAt])
+  @@index([authorId])
+}
+
+model ResearchPurchase {
+  id          String         @id @default(cuid())
+  researchId  String
+  userId      String
+  status      PurchaseStatus @default(ACTIVE)
+  purchasedAt DateTime       @default(now())
+  expiresAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  research Research @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([researchId, userId])
+  @@index([userId, status])
+  @@index([researchId, status])
+}
+
+model Subscription {
+  id        String             @id @default(cuid())
+  userId    String
+  status    SubscriptionStatus @default(ACTIVE)
+  startedAt DateTime           @default(now())
+  expiresAt DateTime
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId, status, expiresAt])
+}
+
+model SearchChunk {
+  id              String                                 @id @default(cuid())
+  documentType    SearchDocumentType
+  documentId      String
+  articleId       String?
+  researchId      String?
+  chunkIndex      Int
+  title           String
+  summary         String
+  content         String
+  contentHash     String
+  section         String?
+  categoryName    String
+  authorName      String
+  articleFormat   ArticleFormat        @default(STANDARD)
+  publishedAt     DateTime?
+  url             String
+  accessLevel     ResearchAccess                         @default(PUBLIC)
+  isPublished     Boolean                                @default(false)
+  embeddingModel  String                                 @default("Supabase/gte-small")
+  embeddingStatus SearchIndexStatus                      @default(PENDING)
+  embedding       Unsupported("extensions.vector(384)")?
+  searchVector    Unsupported("tsvector")?
+  embeddingError  String?
+  createdAt       DateTime                               @default(now())
+  updatedAt       DateTime                               @updatedAt
+
+  article  Article?  @relation("ArticleSearchChunks", fields: [articleId], references: [id], onDelete: Cascade)
+  research Research? @relation("ResearchSearchChunks", fields: [researchId], references: [id], onDelete: Cascade)
+
+  @@unique([documentType, documentId, chunkIndex])
+  @@index([documentType, documentId])
+  @@index([isPublished, publishedAt])
+  @@index([isPublished, articleFormat])
+  @@index([embeddingStatus])
+}
+
+model SearchIndexJob {
+  id            String             @id @default(cuid())
+  documentType  SearchDocumentType
+  documentId    String
+  contentHash   String
+  status        SearchIndexStatus  @default(PENDING)
+  attempts      Int                @default(0)
+  lastError     String?
+  nextAttemptAt DateTime           @default(now())
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([documentType, documentId])
+  @@index([status, nextAttemptAt])
 }
 
 // One asset library for the whole newsroom. An asset is uploaded once and can
@@ -206,12 +380,13 @@ model MediaAsset {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  uploadedBy    User?          @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  articleMedia  ArticleMedia[]
-  coverOf       Article[]      @relation("ArticleCover")
-  socialImageOf Article[]      @relation("ArticleSocialImage")
-  topicHeroOf   Topic[]        @relation("TopicHero")
-  avatarOf      User[]         @relation("UserAvatar")
+  uploadedBy      User?          @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  articleMedia    ArticleMedia[]
+  coverOf         Article[]      @relation("ArticleCover")
+  socialImageOf   Article[]      @relation("ArticleSocialImage")
+  topicHeroOf     Topic[]        @relation("TopicHero")
+  avatarOf        User[]         @relation("UserAvatar")
+  researchCoverOf Research[]     @relation("ResearchCover")
 
   @@index([kind, createdAt])
 }

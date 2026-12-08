@@ -8,6 +8,7 @@ import { destroySession } from "@/lib/auth/session";
 import { markdownToPlainText } from "@/lib/markdown/plain-text";
 import { renderMarkdownPreview } from "@/lib/markdown/render";
 import { refreshArticle } from "@/lib/revalidate";
+import { enqueueSearchIndex } from "@/lib/search/indexing";
 
 export async function logoutAction() {
   await destroySession();
@@ -24,6 +25,7 @@ const articleSchema = z.object({
   categoryId: z.string().min(1, "Pilih kategori."),
   authorId: z.string().min(1, "Pilih penulis."),
   status: z.enum(["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"]),
+  format: z.enum(["STANDARD", "PHOTO", "VIDEO", "INFOGRAPHIC", "COLUMN"]),
   readMinutes: z.coerce.number().int().min(1).max(120),
   publishedAt: z.string().trim().optional(),
   coverId: z.string().trim().optional(),
@@ -78,6 +80,7 @@ export async function saveArticleAction(
     categoryId: formData.get("categoryId"),
     authorId: formData.get("authorId"),
     status: formData.get("status"),
+    format: formData.get("format") ?? "STANDARD",
     readMinutes: formData.get("readMinutes") ?? 1,
     publishedAt: formData.get("publishedAt"),
     coverId: formData.get("coverId"),
@@ -112,6 +115,7 @@ export async function saveArticleAction(
     content: input.content,
     contentText,
     status: input.status,
+    format: input.format,
     readMinutes: input.readMinutes,
     publishedAt,
     isBreaking: formData.get("isBreaking") === "on",
@@ -162,6 +166,7 @@ export async function saveArticleAction(
     refreshArticle({ id });
   }
 
+  await enqueueSearchIndex("ARTICLE", id);
   redirect(`/admin/articles/${id}?saved=1`);
 }
 
@@ -175,6 +180,22 @@ export async function deleteArticleAction(formData: FormData) {
 
   await prisma.article.delete({ where: { id } });
   refreshArticle({ id, slug: article.slug });
+  await prisma.searchIndexJob.upsert({
+    where: { documentType_documentId: { documentType: "ARTICLE", documentId: id } },
+    create: {
+      documentType: "ARTICLE",
+      documentId: id,
+      contentHash: "",
+      status: "PENDING",
+      nextAttemptAt: new Date(),
+    },
+    update: {
+      contentHash: "",
+      status: "PENDING",
+      lastError: null,
+      nextAttemptAt: new Date(),
+    },
+  });
   redirect("/admin/articles");
 }
 

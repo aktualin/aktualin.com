@@ -11,7 +11,7 @@
 // fragments in src/lib/format.ts (pluralisation/abbreviation logic).
 
 export const STRING_DEFAULTS = {
-  "site.brand": "Aktualin",
+  "site.brand": "AKTUALIN",
   "site.tagline":
     "Aktualin hadir untuk menyajikan berita yang jelas, berimbang, dan tepercaya.",
   "site.copyright":

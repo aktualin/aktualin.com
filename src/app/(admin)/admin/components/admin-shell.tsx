@@ -13,6 +13,7 @@ import {
   Link2,
   Users,
   ExternalLink,
+  LibraryBig,
 } from "lucide-react";
 import {
   Breadcrumb,
@@ -43,6 +44,15 @@ const GROUPS: SidebarNavGroup[] = [
         items: [
           { url: "/admin/articles", title: "Semua artikel" },
           { url: "/admin/articles/new", title: "Artikel baru", exact: true },
+        ],
+      },
+      {
+        url: "/admin/research",
+        title: "Riset",
+        icon: <LibraryBig />,
+        items: [
+          { url: "/admin/research", title: "Semua riset" },
+          { url: "/admin/research/new", title: "Riset baru", exact: true },
         ],
       },
       { url: "/admin/media", title: "Media", icon: <ImageIcon /> },

@@ -90,3 +90,31 @@ npm run user:migrate
 Variabel yang dibutuhkan ada di `.env.example`
 (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY`).
+
+## Pencarian semantik
+
+Pencarian artikel dan riset memakai PostgreSQL Full-Text Search dan pgvector
+secara bersamaan. Embedding dibuat lokal dengan Transformers.js menggunakan
+model `Supabase/gte-small`, mean pooling, dan normalisasi. Setiap vektor berukuran
+384 dan disimpan sebagai `extensions.vector(384)` di Supabase PostgreSQL.
+
+- Pencarian publik: `GET /api/v1/search?q=...`
+- Pencarian lama: `GET /api/search?q=...` tetap tersedia
+- Frontend pencarian: `/cari`
+- Worker lokal: `npm run search:index -- --limit 50`
+
+Endpoint v1 mendukung filter `content_type`, `format` (dapat diulang),
+`category`, `author`, `date_from`, `date_to`, `time_range`, `sort`, `page`,
+dan `limit`. Halaman `/cari` menampilkan hasil editorial dengan thumbnail dan
+filter format, kanal, periode, jenis konten, serta urutan relevansi/terbaru.
+
+Worker membaca antrean `SearchIndexJob`, menghitung chunk Markdown, membuat
+embedding, dan menulis ulang vector/chunk database. Tidak ada API embedding
+eksternal dan tidak diperlukan credential penyedia embedding.
+
+Deploy PostgreSQL harus mengaktifkan migration
+`20261208230000_unified_semantic_search`, diikuti
+`20261208231500_article_search_formats` dan
+`20261208232000_search_filters_thumbnails`. Migration tersebut menambahkan
+extension `vector`, tsvector, HNSW cosine index, model penelitian, pembelian,
+langganan, RLS, dan metadata format artikel untuk filter pencarian.

@@ -29,6 +29,7 @@ export default async function NewArticlePage() {
         categoryId: options.categories[0]?.id ?? "",
         authorId: user.id,
         status: "DRAFT",
+        format: "STANDARD",
         readMinutes: 3,
         publishedAt: "",
         coverId: "",

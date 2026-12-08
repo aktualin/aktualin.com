@@ -24,7 +24,7 @@ import {
   saveArticleAction,
   type ArticleFormState,
 } from "@/app/(admin)/admin/actions";
-import type { ArticleStatus } from "@/generated/prisma/enums";
+import type { ArticleFormat, ArticleStatus } from "@/generated/prisma/enums";
 
 export interface ArticleEditorValues {
   id?: string;
@@ -36,6 +36,7 @@ export interface ArticleEditorValues {
   categoryId: string;
   authorId: string;
   status: ArticleStatus;
+  format: ArticleFormat;
   readMinutes: number;
   publishedAt: string;
   coverId: string;
@@ -63,6 +64,14 @@ const STATUS_OPTIONS: { value: ArticleStatus; label: string }[] = [
   { value: "IN_REVIEW", label: "Ditinjau" },
   { value: "PUBLISHED", label: "Terbit" },
   { value: "ARCHIVED", label: "Arsip" },
+];
+
+const FORMAT_OPTIONS: { value: ArticleFormat; label: string }[] = [
+  { value: "STANDARD", label: "Artikel" },
+  { value: "PHOTO", label: "Foto" },
+  { value: "VIDEO", label: "Video" },
+  { value: "INFOGRAPHIC", label: "Infografis" },
+  { value: "COLUMN", label: "Kolom" },
 ];
 
 function slugify(value: string) {
@@ -523,6 +532,19 @@ export function ArticleEditor({
               required
               defaultValue={initial.status}
               options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Format artikel</Label>
+            <SelectField
+              name="format"
+              required
+              defaultValue={initial.format}
+              options={FORMAT_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              }))}
             />
           </div>
 

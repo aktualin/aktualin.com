@@ -14,6 +14,8 @@ export const tags = {
   media: "media",
   pages: "pages",
   page: (idOrSlug: string) => `page:${idOrSlug}`,
+  researches: "researches",
+  research: (idOrSlug: string) => `research:${idOrSlug}`,
 } as const;
 
 export interface ArticleIdentity {
@@ -87,4 +89,10 @@ export function refreshMedia() {
   updateTag(tags.articles);
   updateTag(tags.categories);
   updateTag(tags.topics);
+}
+
+export function refreshResearch(research: { id?: string | null; slug?: string | null }) {
+  updateTag(tags.researches);
+  if (research.id) updateTag(tags.research(research.id));
+  if (research.slug) updateTag(tags.research(research.slug));
 }
