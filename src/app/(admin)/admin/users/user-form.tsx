@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckboxField, SelectField } from "../components/form-fields";
 import { saveUserAction, type UserFormState } from "./actions";
+import { MediaPickerField } from "../components/media/media-picker";
 
 export interface UserValues {
   id?: string;
@@ -33,7 +34,7 @@ export function UserForm({
   images,
 }: {
   values: UserValues;
-  images: { id: string; label: string }[];
+  images: { id: string; label: string; url?: string }[];
 }) {
   const [state, action, pending] = useActionState(saveUserAction, initial);
   const isNew = !values.id;
@@ -75,13 +76,22 @@ export function UserForm({
       </div>
 
       <div className="space-y-2">
-        <Label>Foto</Label>
-        <SelectField
+        <MediaPickerField
           name="avatarId"
-          defaultValue={values.avatarId ?? ""}
-          emptyLabel="— Tanpa foto —"
-          placeholder="— Tanpa foto —"
-          options={images.map((image) => ({ value: image.id, label: image.label }))}
+          label="Foto"
+          initialValue={values.avatarId ?? ""}
+          initialLabel={images.find((image) => image.id === values.avatarId)?.label}
+          options={images.map((image) => ({
+            id: image.id,
+            kind: "IMAGE" as const,
+            url: image.url ?? "",
+            handle: image.label,
+            alt: image.label,
+            caption: null,
+            credit: null,
+            width: null,
+            height: null,
+          }))}
         />
       </div>
 

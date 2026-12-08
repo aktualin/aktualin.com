@@ -22,6 +22,7 @@ const STATUSES: { value: ArticleStatus | "ALL"; label: string }[] = [
   { value: "ALL", label: "Semua" },
   { value: "DRAFT", label: "Draf" },
   { value: "IN_REVIEW", label: "Ditinjau" },
+  { value: "SCHEDULED", label: "Terjadwal" },
   { value: "PUBLISHED", label: "Terbit" },
   { value: "ARCHIVED", label: "Arsip" },
 ];
@@ -29,6 +30,7 @@ const STATUSES: { value: ArticleStatus | "ALL"; label: string }[] = [
 const STATUS_LABEL: Record<ArticleStatus, string> = {
   DRAFT: "Draf",
   IN_REVIEW: "Ditinjau",
+  SCHEDULED: "Terjadwal",
   PUBLISHED: "Terbit",
   ARCHIVED: "Arsip",
 };

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckboxField, SelectField } from "../components/form-fields";
 import { saveTopicAction, type TopicFormState } from "./actions";
+import { MediaPickerField } from "../components/media/media-picker";
 
 export interface TopicValues {
   id?: string;
@@ -27,7 +28,7 @@ export function TopicForm({
   images,
 }: {
   values: TopicValues;
-  images: { id: string; label: string }[];
+  images: { id: string; label: string; url?: string }[];
 }) {
   const [state, action, pending] = useActionState(saveTopicAction, initial);
   const [color, setColor] = useState(values.accentColor);
@@ -59,13 +60,22 @@ export function TopicForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label>Gambar hero</Label>
-          <SelectField
+          <MediaPickerField
             name="heroImageId"
-            defaultValue={values.heroImageId ?? ""}
-            emptyLabel="— Tanpa gambar —"
-            placeholder="— Tanpa gambar —"
-            options={images.map((image) => ({ value: image.id, label: image.label }))}
+            label="Gambar hero"
+            initialValue={values.heroImageId ?? ""}
+            initialLabel={images.find((image) => image.id === values.heroImageId)?.label}
+            options={images.map((image) => ({
+              id: image.id,
+              kind: "IMAGE" as const,
+              url: image.url ?? "",
+              handle: image.label,
+              alt: image.label,
+              caption: null,
+              credit: null,
+              width: null,
+              height: null,
+            }))}
           />
         </div>
         <div className="space-y-2">

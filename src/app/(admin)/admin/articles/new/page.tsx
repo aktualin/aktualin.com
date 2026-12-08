@@ -32,6 +32,7 @@ export default async function NewArticlePage() {
         format: "STANDARD",
         readMinutes: 3,
         publishedAt: "",
+        scheduledAt: "",
         coverId: "",
         topicIds: [],
         isBreaking: false,

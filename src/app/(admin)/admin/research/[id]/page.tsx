@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/dal";
 import { prisma } from "@/lib/prisma";
 import { deleteResearchAction, saveResearchAction } from "../actions";
+import { MediaPickerField } from "../../components/media/media-picker";
 
 export default async function EditResearchPage({
   params,
@@ -86,10 +87,23 @@ export default async function EditResearchPage({
           </label>
           <label className="grid gap-2 text-sm font-bold">
             Sampul
-            <select name="coverId" defaultValue={research.cover?.id ?? ""} className="border border-line px-3 py-2">
-              <option value="">Tanpa sampul</option>
-              {media.map((item) => <option key={item.id} value={item.id}>{item.alt || item.url}</option>)}
-            </select>
+            <MediaPickerField
+              name="coverId"
+              label=""
+              initialValue={research.cover?.id ?? ""}
+              initialLabel={media.find((item) => item.id === research.cover?.id)?.alt ?? ""}
+              options={media.map((item) => ({
+                id: item.id,
+                kind: "IMAGE" as const,
+                url: item.url,
+                handle: item.alt || item.url,
+                alt: item.alt,
+                caption: null,
+                credit: null,
+                width: null,
+                height: null,
+              }))}
+            />
           </label>
         </div>
         <label className="flex items-center gap-2 text-sm">

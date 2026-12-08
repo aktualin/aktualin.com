@@ -24,6 +24,7 @@ enum UserRole {
 enum ArticleStatus {
   DRAFT
   IN_REVIEW
+  SCHEDULED
   PUBLISHED
   ARCHIVED
 }
@@ -183,6 +184,8 @@ model Article {
   summary     String
   // Body as Markdown (CommonMark + GFM + the ::youtube / ::media directives).
   content     String        @default("")
+  contentJson Json?
+  contentHtml String?
   // Plain text derived from `content` on every write, so search never matches
   // Markdown syntax, directive attributes or URLs.
   contentText String        @default("")
@@ -194,6 +197,8 @@ model Article {
   readMinutes Int           @default(3)
   views       Int           @default(0)
   publishedAt DateTime?
+  scheduledAt DateTime?
+  deletedAt   DateTime?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -226,11 +231,55 @@ model Article {
   media        ArticleMedia[]
   topics       Topic[]        @relation("ArticleTopics")
   searchChunks SearchChunk[]  @relation("ArticleSearchChunks")
+  revisions    ArticleRevision[]
+  publishLogs  ArticlePublishLog[]
 
   @@index([status, publishedAt])
+  @@index([status, scheduledAt])
+  @@index([deletedAt, publishedAt])
   @@index([categoryId, publishedAt])
   @@index([authorId])
   @@index([format, status, publishedAt])
+}
+
+model ArticleRevision {
+  id             String   @id @default(cuid())
+  articleId      String
+  revisionNumber Int
+  title          String
+  kicker         String?
+  summary        String
+  content        String   @default("")
+  contentJson    Json?
+  contentHtml    String?
+  contentText    String   @default("")
+  status         ArticleStatus
+  scheduledAt    DateTime?
+  publishedAt    DateTime?
+  metadata       Json     @default("{}")
+  savedById      String?
+  createdAt      DateTime @default(now())
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, revisionNumber])
+  @@index([articleId, createdAt])
+}
+
+model ArticlePublishLog {
+  id           String   @id @default(cuid())
+  articleId    String
+  attemptedAt  DateTime @default(now())
+  outcome      String
+  errorCode    String?
+  errorMessage String?
+  cronRunId    String?
+  createdAt    DateTime @default(now())
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, attemptedAt])
+  @@index([outcome, attemptedAt])
 }
 
 model Research {

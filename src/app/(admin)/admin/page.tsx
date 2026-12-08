@@ -42,6 +42,7 @@ import {
 const STATUS_LABEL: Record<ArticleStatus, string> = {
   DRAFT: "Draf",
   IN_REVIEW: "Ditinjau",
+  SCHEDULED: "Terjadwal",
   PUBLISHED: "Terbit",
   ARCHIVED: "Arsip",
 };
@@ -49,6 +50,7 @@ const STATUS_LABEL: Record<ArticleStatus, string> = {
 const STATUS_COLOR: Record<ArticleStatus, string> = {
   PUBLISHED: "var(--chart-1)",
   IN_REVIEW: "var(--chart-4)",
+  SCHEDULED: "var(--chart-5)",
   DRAFT: "var(--chart-2)",
   ARCHIVED: "var(--color-line-strong)",
 };

@@ -9,14 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { CheckboxField, SelectField } from "./form-fields";
+import { TiptapEditor } from "./editor/tiptap-editor";
+import { MediaPickerField } from "./media/media-picker";
 import { ArticleContent } from "@/app/components/article-content";
 import { deriveKeywords } from "@/lib/seo-text";
 import {
@@ -33,12 +28,15 @@ export interface ArticleEditorValues {
   kicker: string;
   summary: string;
   content: string;
+  contentJson?: unknown;
+  contentHtml?: string;
   categoryId: string;
   authorId: string;
   status: ArticleStatus;
   format: ArticleFormat;
   readMinutes: number;
   publishedAt: string;
+  scheduledAt: string;
   coverId: string;
   topicIds: string[];
   isBreaking: boolean;
@@ -62,6 +60,7 @@ export interface ArticleEditorOptions {
 const STATUS_OPTIONS: { value: ArticleStatus; label: string }[] = [
   { value: "DRAFT", label: "Draf" },
   { value: "IN_REVIEW", label: "Ditinjau" },
+  { value: "SCHEDULED", label: "Terjadwal" },
   { value: "PUBLISHED", label: "Terbit" },
   { value: "ARCHIVED", label: "Arsip" },
 ];
@@ -167,11 +166,13 @@ export function ArticleEditor({
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(Boolean(initial.id));
   const [content, setContent] = useState(initial.content);
+  const [contentJson, setContentJson] = useState<unknown>(initial.contentJson);
+  const [contentHtml, setContentHtml] = useState(initial.contentHtml ?? "");
+  const [contentText, setContentText] = useState(initial.content);
   const [preview, setPreview] = useState<Root | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isPreviewPending, startPreview] = useTransition();
-  const [mediaHandle, setMediaHandle] = useState(options.images[0]?.handle ?? "");
   const [seoTitle, setSeoTitle] = useState(initial.seoTitle);
   const [seoDescription, setSeoDescription] = useState(initial.seoDescription);
   const [seoKeywords, setSeoKeywords] = useState(initial.seoKeywords);
@@ -179,7 +180,6 @@ export function ArticleEditor({
   const [socialImageId, setSocialImageId] = useState(initial.socialImageId);
   const [noIndex, setNoIndex] = useState(initial.noIndex);
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   // "Buat otomatis" fills the keyword field from the current headline, summary,
@@ -205,21 +205,6 @@ export function ArticleEditor({
     );
   }
 
-  // Insert a snippet at the caret, keeping the caret where a writer expects it.
-  function insert(snippet: string, selectOffset?: number) {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const next = content.slice(0, start) + snippet + content.slice(end);
-    setContent(next);
-    requestAnimationFrame(() => {
-      textarea.focus();
-      const caret = start + (selectOffset ?? snippet.length);
-      textarea.setSelectionRange(caret, caret);
-    });
-  }
-
   function runPreview() {
     setPreviewOpen(true);
     setPreviewError(null);
@@ -236,6 +221,9 @@ export function ArticleEditor({
     <form ref={formRef} action={formAction} className="space-y-6">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="content" value={content} />
+      <input type="hidden" name="contentJson" value={JSON.stringify(contentJson ?? null)} />
+      <input type="hidden" name="contentHtml" value={contentHtml} />
+      <input type="hidden" name="contentText" value={contentText} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -302,78 +290,40 @@ export function ArticleEditor({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="summary">Ringkasan</Label>
-            <Textarea id="summary" name="summary" defaultValue={initial.summary} rows={3} required />
+            <div className="flex items-center justify-between">
+              <Label htmlFor="summary">Ringkasan</Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  const source = contentText.trim();
+                  const first = source.match(/^(.{40,280}?)(?:[.!?]\s|$)/)?.[1] ?? source.slice(0, 280);
+                  setSummary(first.trim());
+                }}
+              >
+                Buat otomatis
+              </Button>
+            </div>
+            <Textarea id="summary" name="summary" value={summary} onChange={(event) => setSummary(event.target.value)} rows={3} required />
           </div>
 
           <Separator />
 
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor="content">Isi (Markdown)</Label>
-              <div className="flex flex-wrap gap-1">
-                {[
-                  { label: "B", title: "Tebal", snippet: "**teks**", offset: 2 },
-                  { label: "I", title: "Miring", snippet: "_teks_", offset: 1 },
-                  { label: "H2", title: "Subjudul", snippet: "## Subjudul\n\n" },
-                  { label: "❝", title: "Kutipan", snippet: "> kutipan\n\n" },
-                  { label: "Tautan", title: "Tautan", snippet: "[teks](https://)", offset: 1 },
-                ].map((item) => (
-                  <Button
-                    key={item.label}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    title={item.title}
-                    onClick={() => insert(item.snippet, item.offset)}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  title="Sisipkan YouTube"
-                  onClick={() => insert('::youtube{id="" title=""}', 12)}
-                >
-                  YouTube
-                </Button>
-              </div>
-            </div>
-            <Textarea
-              id="content"
-              ref={textareaRef}
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              rows={22}
-              className="font-mono text-sm leading-6"
-              spellCheck={false}
+            <Label>Isi artikel</Label>
+            <TiptapEditor
+              initialJson={initial.contentJson}
+              initialHtml={initial.contentHtml}
+              initialText={initial.content}
+              media={options.images}
+              onChange={(value) => {
+                setContentJson(value.json);
+                setContentHtml(value.html);
+                setContentText(value.text);
+                setContent(value.text);
+              }}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-ink-muted">Media</span>
-              <Select value={mediaHandle || undefined} onValueChange={setMediaHandle}>
-                <SelectTrigger className="max-w-xs" aria-label="Pilih media">
-                  <SelectValue placeholder={options.images.length ? "Pilih media" : "Belum ada media"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.images.map((image) => (
-                    <SelectItem key={image.id} value={image.handle}>
-                      {image.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!mediaHandle}
-                onClick={() => insert(`\n\n::media{handle="${mediaHandle}"}\n\n`)}
-              >
-                Sisipkan
-              </Button>
-            </div>
           </div>
 
           {previewOpen && (
@@ -477,15 +427,21 @@ export function ArticleEditor({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Gambar sosial</Label>
-                <SelectField
+                <MediaPickerField
                   name="socialImageId"
-                  defaultValue={socialImageId}
-                  emptyLabel="Gunakan gambar utama"
-                  placeholder="Tanpa gambar"
+                  label="Gambar sosial"
+                  initialValue={socialImageId}
+                  initialLabel={options.images.find((image) => image.id === socialImageId)?.label}
                   options={options.images.map((image) => ({
-                    value: image.id,
-                    label: image.label,
+                    id: image.id,
+                    kind: "IMAGE" as const,
+                    url: image.url ?? "",
+                    handle: image.handle,
+                    alt: image.label,
+                    caption: null,
+                    credit: null,
+                    width: null,
+                    height: null,
                   }))}
                 />
                 <p className="text-xs text-ink-muted">
@@ -607,15 +563,34 @@ export function ArticleEditor({
               />
             </div>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="scheduledAt">Waktu terjadwal (WIB)</Label>
+            <Input
+              id="scheduledAt"
+              name="scheduledAt"
+              type="datetime-local"
+              defaultValue={initial.scheduledAt}
+            />
+            <p className="text-xs text-ink-muted">Tanggal disimpan dalam UTC dan ditampilkan sebagai WIB.</p>
+          </div>
 
           <div className="space-y-2">
-            <Label>Gambar utama</Label>
-            <SelectField
+            <MediaPickerField
               name="coverId"
-              defaultValue={initial.coverId}
-              emptyLabel="Tanpa gambar"
-              placeholder="Tanpa gambar"
-              options={options.images.map((image) => ({ value: image.id, label: image.label }))}
+              label="Gambar utama"
+              initialValue={initial.coverId}
+              initialLabel={options.images.find((image) => image.id === initial.coverId)?.label}
+              options={options.images.map((image) => ({
+                id: image.id,
+                kind: "IMAGE" as const,
+                url: image.url ?? "",
+                handle: image.handle,
+                alt: image.label,
+                caption: null,
+                credit: null,
+                width: null,
+                height: null,
+              }))}
             />
           </div>
 

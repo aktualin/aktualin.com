@@ -52,7 +52,8 @@ export async function loadEditorOptions() {
 export function toDateTimeLocal(date: Date | null) {
   if (!date) return "";
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
+  const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  return `${wib.getUTCFullYear()}-${pad(wib.getUTCMonth() + 1)}-${pad(wib.getUTCDate())}T${pad(
+    wib.getUTCHours(),
+  )}:${pad(wib.getUTCMinutes())}`;
 }

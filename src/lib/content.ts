@@ -76,6 +76,7 @@ export interface AuthorProfile {
 const publishedWhere = () => ({
   status: "PUBLISHED" as const,
   publishedAt: { not: null, lte: new Date() },
+  deletedAt: null,
 });
 
 const cardSelect = {

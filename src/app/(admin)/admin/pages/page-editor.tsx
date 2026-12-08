@@ -8,13 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { SelectField } from "@/app/(admin)/admin/components/form-fields";
 import { ArticleContent } from "@/app/components/article-content";
 import {
@@ -23,6 +16,7 @@ import {
   type PageFormState,
 } from "./actions";
 import type { PageStatus } from "@/generated/prisma/enums";
+import { MediaPickerModal, type MediaAssetOption } from "@/app/(admin)/admin/components/media/media-picker";
 
 export interface PageEditorValues {
   id?: string;
@@ -73,7 +67,7 @@ export function PageEditor({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isPreviewPending, startPreview] = useTransition();
-  const [mediaHandle, setMediaHandle] = useState(options.images[0]?.handle ?? "");
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -230,30 +224,25 @@ export function PageEditor({
               spellCheck={false}
             />
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-ink-muted">Media</span>
-              <Select value={mediaHandle || undefined} onValueChange={setMediaHandle}>
-                <SelectTrigger className="max-w-xs" aria-label="Pilih media">
-                  <SelectValue
-                    placeholder={options.images.length ? "Pilih media" : "Belum ada media"}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.images.map((image) => (
-                    <SelectItem key={image.id} value={image.handle}>
-                      {image.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={!mediaHandle}
-                onClick={() => insert(`\n\n::media{handle="${mediaHandle}"}\n\n`)}
+                onClick={() => setMediaPickerOpen(true)}
               >
-                Sisipkan
+                Pilih atau unggah media
               </Button>
+              <MediaPickerModal
+                open={mediaPickerOpen}
+                onClose={() => setMediaPickerOpen(false)}
+                multiple
+                kind="VIDEO"
+                onSelect={(assets: MediaAssetOption[]) => {
+                  for (const asset of assets) {
+                    insert(`\n\n::media{handle="${asset.handle}"}\n\n`);
+                  }
+                }}
+              />
             </div>
           </div>
 

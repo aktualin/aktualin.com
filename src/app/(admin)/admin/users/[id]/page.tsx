@@ -31,7 +31,7 @@ export default async function EditUserPage({ params }: PageProps<"/admin/users/[
     prisma.mediaAsset.findMany({
       where: { kind: "IMAGE" },
       orderBy: { createdAt: "desc" },
-      select: { id: true, handle: true, alt: true },
+      select: { id: true, handle: true, alt: true, url: true },
     }),
   ]);
 
@@ -59,7 +59,7 @@ export default async function EditUserPage({ params }: PageProps<"/admin/users/[
             avatarId: user.avatarId,
             isActive: user.isActive,
           }}
-          images={images.map((i) => ({ id: i.id, label: i.alt?.trim() ? `${i.alt} · ${i.handle}` : i.handle }))}
+          images={images.map((i) => ({ id: i.id, label: i.alt?.trim() ? `${i.alt} · ${i.handle}` : i.handle, url: i.url }))}
         />
       </div>
     </div>

@@ -12,7 +12,7 @@ export interface IndexSource {
   title: string;
   summary: string;
   contentText: string;
-  status: "PUBLISHED" | "DRAFT" | "IN_REVIEW" | "ARCHIVED";
+  status: "PUBLISHED" | "DRAFT" | "IN_REVIEW" | "SCHEDULED" | "ARCHIVED";
   publishedAt: Date | null;
   categoryName: string;
   authorName: string;
