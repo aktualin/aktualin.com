@@ -133,7 +133,7 @@ export function SiteHeader({
     <header className="sticky top-0 z-40 bg-surface">
       {/* Masthead — logo left, wordmark centred, search right. */}
       <div className="border-b border-line bg-surface">
-        <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-20">
+        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-20">
           <div className="-ml-2 flex min-w-0 items-center gap-1">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
@@ -234,7 +234,7 @@ export function SiteHeader({
         <NavigationMenu
           aria-label="Kategori utama"
           delayDuration={120}
-          className="mx-auto w-full max-w-6xl justify-center px-4"
+          className="mx-auto w-full max-w-7xl justify-center px-4"
         >
           <NavigationMenuList className="justify-center gap-1">
             <NavigationMenuItem>

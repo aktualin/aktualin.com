@@ -81,7 +81,7 @@ export function StoryCard({
           <MetaRow article={article} labels={labels} />
         </div>
         {article.cover && (
-          <Link href={href} className="relative block h-16 w-24 shrink-0 overflow-hidden rounded-lg sm:h-20 sm:w-32">
+          <Link href={href} className="relative block h-16 w-24 shrink-0 overflow-hidden sm:h-20 sm:w-32">
             <Image
               src={article.cover.url}
               alt={article.cover.alt}
@@ -103,7 +103,7 @@ export function StoryCard({
   return (
     <article className="group flex flex-col">
       {article.cover && (
-        <Link href={href} className="relative mb-3 block aspect-[16/9] overflow-hidden rounded-lg">
+        <Link href={href} className="relative mb-3 block aspect-[16/9] overflow-hidden">
           <Image
             src={article.cover.url}
             alt={article.cover.alt}
@@ -113,7 +113,7 @@ export function StoryCard({
             className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
           />
           {article.isBreaking && (
-            <span className="absolute left-2 top-2 rounded bg-brand px-2 py-0.5 text-[0.7rem] font-semibold text-white">
+            <span className="absolute left-2 top-2 bg-brand px-2 py-0.5 text-[0.7rem] font-semibold text-white">
               {labels.breaking}
             </span>
           )}

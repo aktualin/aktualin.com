@@ -72,7 +72,7 @@ async function HeroSection() {
   };
 
   return (
-    <section className="grid gap-6 lg:grid-cols-3">
+    <section className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
       <div className="lg:col-span-2">
         <StoryCard article={lead} labels={labels} variant="lead" priority />
       </div>
@@ -153,7 +153,7 @@ export default function HomePage() {
         <BreakingBar />
       </Suspense>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6">
         <Suspense fallback={<div className="h-80" />}>
           <HeroSection />
         </Suspense>

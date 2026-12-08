@@ -113,7 +113,7 @@ function Stat({
   return (
     <Link
       href={href}
-      className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_8px_24px_-12px_rgba(16,24,40,0.18)]"
+      className="group flex flex-col justify-between border border-line bg-surface p-5 transition-colors hover:border-line-strong"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -154,7 +154,7 @@ function Panel({
   return (
     <section
       className={cn(
-        "flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]",
+        "flex flex-col border border-line bg-surface p-5",
         className,
       )}
     >
