@@ -16,8 +16,15 @@ import {
   LogOut,
   Menu,
   X,
+  ChevronDown,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { logoutAction } from "@/app/(admin)/admin/actions";
 
 type Role = "ADMIN" | "WRITER" | "REVIEWER" | string;
@@ -94,6 +101,55 @@ export function AdminShell({
   const isActive = (item: NavItem) =>
     item.exact ? pathname === item.href : pathname.startsWith(item.href);
 
+  const allItems = GROUPS.flatMap((g) => g.items);
+  const current =
+    allItems.find((item) => item.exact && pathname === item.href) ??
+    allItems
+      .filter((item) => !item.exact && pathname.startsWith(item.href))
+      .sort((a, b) => b.href.length - a.href.length)[0];
+
+  const userMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-muted"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white">
+            {initials(name)}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-ink">{name}</span>
+            <span className="block truncate text-xs text-ink-muted">{ROLE_LABEL[role] ?? role}</span>
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-ink-muted" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top" className="w-56">
+        <div className="px-2 py-1.5">
+          <p className="truncate text-sm font-medium text-ink">{name}</p>
+          <p className="truncate text-xs text-ink-muted">{email}</p>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/" target="_blank" className="gap-2">
+            <ExternalLink className="size-4" />
+            Lihat situs
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <form action={logoutAction}>
+          <DropdownMenuItem asChild variant="destructive">
+            <button type="submit" className="w-full gap-2">
+              <LogOut className="size-4" />
+              Keluar
+            </button>
+          </DropdownMenuItem>
+        </form>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between px-5 py-5">
@@ -131,14 +187,17 @@ export function AdminShell({
                       <Link
                         href={item.href}
                         onClick={() => setOpen(false)}
-                        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                        className={`relative flex items-center gap-3 rounded-lg py-2 pr-3 pl-3 text-sm font-medium transition-colors ${
                           active
-                            ? "bg-brand/10 text-brand"
+                            ? "bg-brand/[0.06] text-brand"
                             : "text-ink-soft hover:bg-surface-muted hover:text-ink"
                         }`}
                         aria-current={active ? "page" : undefined}
                       >
-                        <Icon className="size-4 shrink-0" />
+                        {active && (
+                          <span className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-brand" aria-hidden />
+                        )}
+                        <Icon className={`size-4 shrink-0 ${active ? "text-brand" : "text-ink-muted"}`} />
                         {item.label}
                       </Link>
                     </li>
@@ -150,31 +209,7 @@ export function AdminShell({
         })}
       </nav>
 
-      <div className="border-t border-line p-3">
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold text-white">
-            {initials(name)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink">{name}</p>
-            <p className="truncate text-xs text-ink-muted">{ROLE_LABEL[role] ?? role}</p>
-          </div>
-        </div>
-        <div className="mt-1 flex items-center gap-2">
-          <Button asChild variant="ghost" size="sm" className="flex-1 justify-start gap-2 text-ink-soft">
-            <Link href="/" target="_blank">
-              <ExternalLink className="size-4" />
-              Lihat situs
-            </Link>
-          </Button>
-          <form action={logoutAction}>
-            <Button type="submit" variant="ghost" size="sm" className="gap-2 text-ink-soft" title="Keluar">
-              <LogOut className="size-4" />
-              Keluar
-            </Button>
-          </form>
-        </div>
-      </div>
+      <div className="border-t border-line p-3">{userMenu}</div>
     </div>
   );
 
@@ -210,7 +245,28 @@ export function AdminShell({
       </aside>
 
       <div className="lg:pl-64">
-        <main className="mx-auto max-w-5xl px-4 py-8 lg:px-8">{children}</main>
+        {/* Desktop topbar: breadcrumb only, the page itself owns title/actions. */}
+        <div className="sticky top-0 z-20 hidden h-14 items-center border-b border-line bg-surface/90 px-8 backdrop-blur-sm lg:flex">
+          <nav className="flex items-center gap-2 text-sm text-ink-muted" aria-label="Breadcrumb">
+            <span>Panel Redaksi</span>
+            {current && current.href !== "/admin" && (
+              <>
+                <span aria-hidden>/</span>
+                <span className="font-medium text-ink">{current.label}</span>
+              </>
+            )}
+          </nav>
+          <Link
+            href="/"
+            target="_blank"
+            className="ml-auto flex items-center gap-1.5 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+          >
+            Lihat situs
+            <ExternalLink className="size-3.5" />
+          </Link>
+        </div>
+
+        <main className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-8">{children}</main>
       </div>
     </div>
   );
