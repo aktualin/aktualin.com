@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { tags } from "@/lib/revalidate";
 import { prisma } from "@/lib/prisma";
 import { formatRelative } from "@/lib/format";
+import { authorSlug } from "@/lib/seo";
 
 // Every read the public site performs goes through this module. Pages call
 // these functions directly (they run on the server); the handlers under
@@ -21,7 +22,7 @@ export interface ArticleCard {
   publishedAt: string;
   publishedLabel: string;
   category: { slug: string; name: string };
-  author: { name: string; title: string | null };
+  author: { name: string; title: string | null; slug: string };
   cover: { url: string; alt: string } | null;
 }
 
@@ -30,7 +31,7 @@ export interface ArticleDetail extends ArticleCard {
   content: string;
   gallery: { id: string; url: string; alt: string; caption: string | null; credit: string | null }[];
   topics: { slug: string; name: string }[];
-  author: { name: string; title: string | null; bio: string | null; avatarUrl: string | null };
+  author: { name: string; title: string | null; bio: string | null; avatarUrl: string | null; slug: string };
   coverCaption: string | null;
   coverCredit: string | null;
   coverWidth: number | null;
@@ -62,6 +63,14 @@ export interface TopicSummary {
   description: string | null;
   heroImageUrl: string | null;
   accentColor: string;
+}
+
+export interface AuthorProfile {
+  name: string;
+  title: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  slug: string;
 }
 
 const publishedWhere = () => ({
@@ -116,7 +125,10 @@ function toCard(row: CardRow, now: number): ArticleCard {
     publishedAt,
     publishedLabel: formatRelative(publishedAt, now),
     category: row.category,
-    author: row.author,
+    author: {
+      ...row.author,
+      slug: authorSlug(row.author.name),
+    },
     cover: row.cover,
   };
 }
@@ -446,6 +458,7 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
       title: row.author.title,
       bio: row.author.bio,
       avatarUrl: row.author.avatar?.url ?? null,
+      slug: authorSlug(row.author.name),
     },
     coverCaption: row.cover?.caption ?? null,
     coverCredit: row.cover?.credit ?? null,
@@ -575,6 +588,77 @@ export async function getPublishedSlugs(limit = 100) {
   return rows.map((row) => row.slug);
 }
 
+export async function getAuthorSlugs(): Promise<string[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(tags.articles);
+
+  const rows = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      role: { not: "CUSTOMER" },
+      articles: {
+        some: {
+          ...publishedWhere(),
+          noIndex: false,
+        },
+      },
+    },
+    select: { name: true },
+  });
+
+  return [...new Set(rows.map((row) => authorSlug(row.name)))];
+}
+
+export async function getAuthorProfile(slug: string): Promise<AuthorProfile | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(tags.articles);
+
+  const rows = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      role: { not: "CUSTOMER" },
+    },
+    select: {
+      name: true,
+      title: true,
+      bio: true,
+      avatar: { select: { url: true } },
+    },
+  });
+
+  const row = rows.find((candidate) => authorSlug(candidate.name) === slug);
+  if (!row) return null;
+
+  return {
+    name: row.name,
+    title: row.title,
+    bio: row.bio,
+    avatarUrl: row.avatar?.url ?? null,
+    slug,
+  };
+}
+
+export async function getArticlesByAuthor(name: string, limit = 12): Promise<ArticleCard[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(tags.articles);
+
+  const rows = await prisma.article.findMany({
+    where: {
+      ...publishedWhere(),
+      noIndex: false,
+      author: { name },
+    },
+    orderBy: { publishedAt: "desc" },
+    take: limit,
+    select: cardSelect,
+  });
+
+  return rows.map((row) => toCard(row, Date.now()));
+}
+
 export interface PageDetail {
   id: string;
   slug: string;
@@ -626,7 +710,7 @@ export async function getPageSlugs() {
 }
 
 // For sitemap.ts — needs lastmod per article, not just the slug.
-export async function getSitemapArticles(limit = 5000) {
+export async function getSitemapArticles(limit = 50000) {
   "use cache";
   cacheLife("hours");
   cacheTag(tags.articles);

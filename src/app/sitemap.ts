@@ -4,16 +4,18 @@ import {
   getPageSlugs,
   getSitemapArticles,
   getTopicSlugs,
+  getAuthorSlugs,
 } from "@/lib/content";
 import { siteUrl } from "@/lib/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const [articles, categorySlugs, topicSlugs, pages] = await Promise.all([
+  const [articles, categorySlugs, topicSlugs, pages, authorSlugs] = await Promise.all([
     getSitemapArticles(),
     getCategorySlugs(),
     getTopicSlugs(),
     getPageSlugs(),
+    getAuthorSlugs(),
   ]);
 
   const staticEntries: MetadataRoute.Sitemap = [
@@ -34,6 +36,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
+  const authorEntries: MetadataRoute.Sitemap = authorSlugs.map((slug) => ({
+    url: `${base}/penulis/${slug}`,
+    changeFrequency: "weekly",
+    priority: 0.5,
+  }));
+
   const articleEntries: MetadataRoute.Sitemap = articles.map((article) => ({
     url: `${base}/artikel/${article.slug}`,
     lastModified: article.updatedAt,
@@ -52,6 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...staticEntries,
     ...categoryEntries,
     ...topicEntries,
+    ...authorEntries,
     ...articleEntries,
     ...pageEntries,
   ];

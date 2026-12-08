@@ -17,6 +17,7 @@ import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { ArticleContent } from "@/app/components/article-content";
 import { MostReadList } from "@/app/components/most-read-list";
 import { ShareRow } from "@/app/components/share-row";
+import { authorSlug } from "@/lib/seo";
 
 export async function generateStaticParams() {
   const slugs = await getPublishedSlugs(50);
@@ -28,7 +29,12 @@ export async function generateMetadata({
 }: PageProps<"/artikel/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const [article, strings] = await Promise.all([getArticle(slug), getStrings()]);
-  if (!article) return { title: strings["article.notFound"] };
+  if (!article) {
+    return {
+      title: strings["article.notFound"],
+      robots: { index: false, follow: false },
+    };
+  }
 
   // Editor overrides (SEO title/description/keywords/canonical/social image)
   // fall back to the headline, summary and topic-derived keywords when unset.
@@ -96,7 +102,12 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
             />
           )}
           <div className="text-sm">
-            <p className="font-bold">{article.author.name}</p>
+            <Link
+              href={`/penulis/${authorSlug(article.author.name)}`}
+              className="font-bold hover:text-brand"
+            >
+              {article.author.name}
+            </Link>
             {article.author.title && <p className="text-ink-muted">{article.author.title}</p>}
           </div>
           <div className="ml-auto text-right text-xs text-ink-muted">
@@ -192,7 +203,11 @@ async function Sidebar() {
   return <MostReadList articles={mostRead} />;
 }
 
-export default function ArticlePage({ params }: PageProps<"/artikel/[slug]">) {
+export default async function ArticlePage({ params }: PageProps<"/artikel/[slug]">) {
+  const { slug } = await params;
+  const article = await getArticle(slug);
+  if (!article) notFound();
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <div className="grid gap-10 lg:grid-cols-[1fr_320px]">

@@ -24,6 +24,28 @@ function redirectWith(path: string, request: NextRequest, base: NextResponse) {
 }
 
 export async function proxy(request: NextRequest) {
+  const canonicalUrl = new URL(request.url);
+  const forwardedProto = request.headers.get("x-forwarded-proto");
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const headerHost = request.headers.get("host")?.split(":")[0]?.trim();
+  const host = (forwardedHost || headerHost || canonicalUrl.hostname).toLowerCase();
+  const isLocalHost =
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1";
+
+  if (!isLocalHost && (host === "www.aktualin.com" || (host === "aktualin.com" && forwardedProto === "http"))) {
+    canonicalUrl.protocol = "https:";
+    canonicalUrl.hostname = "aktualin.com";
+    canonicalUrl.port = "";
+    return NextResponse.redirect(canonicalUrl, 301);
+  }
+
+  const { pathname } = canonicalUrl;
+  if (!pathname.startsWith("/admin") && !pathname.startsWith("/users")) {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl(), supabasePublishableKey(), {
@@ -45,8 +67,6 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-
   // Sign-in pages stay reachable without a session, and an already signed-in
   // visitor is sent to the area they asked for.
   if (PUBLIC_PATHS.has(pathname)) {
@@ -66,5 +86,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/users/:path*"],
+  matcher: ["/:path*"],
 };

@@ -1,6 +1,5 @@
 import { getNewsSitemapArticles } from "@/lib/content";
-import { getStrings } from "@/lib/settings";
-import { siteUrl } from "@/lib/seo";
+import { SITE_CONFIG, siteUrl } from "@/lib/seo";
 
 // Google News sitemap: https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap
 // Only the last 48 hours are eligible, and the <news:*> namespace isn't
@@ -16,9 +15,9 @@ function escapeXml(value: string): string {
 }
 
 export async function GET() {
-  const [articles, strings] = await Promise.all([getNewsSitemapArticles(), getStrings()]);
+  const articles = await getNewsSitemapArticles();
   const base = siteUrl();
-  const publicationName = escapeXml(strings["seo.news.publicationName"]);
+  const publicationName = escapeXml(SITE_CONFIG.publisherName);
 
   const urls = articles
     .map(

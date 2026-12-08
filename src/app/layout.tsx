@@ -51,8 +51,12 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       site: strings["seo.twitter.handle"],
     },
+    other: {
+      "google-adsense-account": "ca-pub-5995766333866120",
+    },
   };
 }
+
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const strings = await getStrings();

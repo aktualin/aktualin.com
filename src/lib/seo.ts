@@ -1,17 +1,44 @@
 import type { Metadata } from "next";
 import type { ArticleDetail } from "@/lib/content";
 import type { Strings } from "@/lib/strings";
+import { slugify } from "@/lib/admin/slug";
 import { deriveKeywords, parseKeywords, SEO_LIMITS, truncateText } from "@/lib/seo-text";
 
-// Single source of truth for the site's canonical origin. Falls back to the
-// production domain so a missing env var never breaks metadataBase/JSON-LD
-// in a way that silently points at localhost.
+export const SITE_CONFIG = {
+  name: "Aktualin",
+  publisherName: "Aktualin",
+  url: "https://aktualin.com",
+  locale: "id_ID",
+  language: "id",
+  logoUrl: "/logo.png",
+} as const;
+
+// The official domain is the only valid canonical origin. A staging or
+// deployment env can be used for previewing assets, but it must not leak into
+// production metadata or JSON-LD.
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "https://aktualin.com").replace(/\/$/, "");
+  return SITE_CONFIG.url;
 }
 
 export function absoluteUrl(path: string): string {
   return new URL(path, siteUrl()).toString();
+}
+
+export function authorSlug(name: string): string {
+  return slugify(name) || "penulis";
+}
+
+function officialCanonical(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || (url.hostname !== "aktualin.com" && url.hostname !== "www.aktualin.com")) {
+      return null;
+    }
+    return `${SITE_CONFIG.url}${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 export interface ArticleSeoImage {
@@ -57,7 +84,12 @@ function toImageAsset(
   asset: { url: string; width?: number | null; height?: number | null; alt?: string | null } | null | undefined,
   title: string,
 ): ArticleSeoImage | null {
-  if (!asset) return FALLBACK_OG_IMAGE;
+  if (!asset) {
+    return {
+      ...FALLBACK_OG_IMAGE,
+      url: absoluteUrl(FALLBACK_OG_IMAGE.url),
+    };
+  }
   return {
     url: absoluteUrl(asset.url),
     width: asset.width ?? FALLBACK_OG_IMAGE.width,
@@ -89,10 +121,8 @@ export function resolveArticleSeo(article: ArticleDetail, strings: Strings): Art
           limit: SEO_LIMITS.keywords,
         });
   const image = toImageAsset(selectShareImage(article), article.title);
-  const canonicalOverride = (article.canonicalUrl ?? "").trim();
-  const canonical = canonicalOverride
-    ? canonicalOverride
-    : absoluteUrl(`/artikel/${article.slug}`);
+  const canonicalOverride = officialCanonical((article.canonicalUrl ?? "").trim() || null);
+  const canonical = canonicalOverride ?? absoluteUrl(`/artikel/${article.slug}`);
 
   return {
     title,
@@ -123,8 +153,8 @@ export function buildArticleMetadata(article: ArticleDetail, strings: Strings): 
       title: seo.title,
       description: seo.description,
       url: seo.canonical,
-      siteName: strings["seo.site.name"],
-      locale: "id_ID",
+      siteName: SITE_CONFIG.name,
+      locale: SITE_CONFIG.locale,
       type: "article",
       publishedTime: article.publishedAt ?? undefined,
       modifiedTime: article.updatedAt ?? undefined,
@@ -144,11 +174,12 @@ export function buildArticleMetadata(article: ArticleDetail, strings: Strings): 
 
 export function buildNewsArticleJsonLd(article: ArticleDetail, strings: Strings) {
   const seo = resolveArticleSeo(article, strings);
+  const slug = authorSlug(article.author.name);
 
   return {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
-    headline: seo.title,
+    headline: article.title,
     description: seo.description,
     image: seo.image ? [seo.image.url] : undefined,
     datePublished: article.publishedAt,
@@ -156,13 +187,17 @@ export function buildNewsArticleJsonLd(article: ArticleDetail, strings: Strings)
     author: {
       "@type": "Person",
       name: article.author.name,
+      url: absoluteUrl(`/penulis/${slug}`),
     },
     publisher: {
       "@type": "Organization",
-      name: strings["seo.publisher.name"],
+      name: SITE_CONFIG.publisherName,
+      url: SITE_CONFIG.url,
       logo: {
         "@type": "ImageObject",
-        url: absoluteUrl(strings["seo.publisher.logoUrl"]),
+        url: absoluteUrl(SITE_CONFIG.logoUrl),
+        width: 512,
+        height: 512,
       },
     },
     mainEntityOfPage: {
@@ -206,11 +241,13 @@ export function buildOrganizationJsonLd(strings: Strings) {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: strings["seo.publisher.name"],
+    name: SITE_CONFIG.publisherName,
     url,
     logo: {
       "@type": "ImageObject",
-      url: absoluteUrl(strings["seo.publisher.logoUrl"]),
+      url: absoluteUrl(SITE_CONFIG.logoUrl),
+      width: 512,
+      height: 512,
     },
     description: strings["seo.default.description"],
     inLanguage: "id-ID",
@@ -223,16 +260,16 @@ export function buildWebSiteJsonLd(strings: Strings) {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: strings["seo.site.name"],
+    name: SITE_CONFIG.name,
     url,
     description: strings["seo.default.description"],
     inLanguage: "id-ID",
     publisher: {
       "@type": "Organization",
-      name: strings["seo.publisher.name"],
+      name: SITE_CONFIG.publisherName,
       logo: {
         "@type": "ImageObject",
-        url: absoluteUrl(strings["seo.publisher.logoUrl"]),
+        url: absoluteUrl(SITE_CONFIG.logoUrl),
       },
     },
     potentialAction: {
