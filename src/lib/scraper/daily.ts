@@ -21,6 +21,8 @@ export interface DailyScrapeReport {
   found: number;
   imported: number;
   published: number;
+  /** Dry-run only: how many articles *would* have been published. */
+  wouldPublish: number;
   skipped: number;
   failed: number;
   articles: Array<{ title: string; slug?: string; url: string }>;
@@ -63,7 +65,7 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
   const started = Date.now();
   const report: DailyScrapeReport = {
     ok: true, dryRun: options.dryRun ?? false, startedAt: new Date(started).toISOString(), finishedAt: "",
-    sources: 0, found: 0, imported: 0, published: 0, skipped: 0, failed: 0, articles: [], errors: [],
+    sources: 0, found: 0, imported: 0, published: 0, wouldPublish: 0, skipped: 0, failed: 0, articles: [], errors: [],
   };
 
   const sources = await prisma.scrapeSource.findMany({
@@ -86,12 +88,15 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
   const seenUrls = new Set<string>();
 
   for (const source of sources) {
-    if (report.published >= cap) { report.errors.push("Cap harian tercapai"); break; }
+    if (report.published + report.wouldPublish >= cap) { report.errors.push("Cap harian tercapai"); break; }
     const run = await prisma.scrapeRun.create({
-      data: { sourceId: source.id, trigger: options.cronRunId ? "CRON" : "MANUAL", status: "RUNNING" },
+      data: { sourceId: source.id, trigger: report.dryRun ? "TEST" : options.cronRunId ? "CRON" : "MANUAL", status: "RUNNING" },
       select: { id: true },
     });
     let found = 0, imported = 0, published = 0, failed = 0;
+    // Items that passed validation (a dry-run writes none of them, but the
+    // per-source maxItems budget and the SUCCESS/PARTIAL status still need it).
+    let okCount = 0;
     const items: Array<Record<string, unknown>> = [];
     try {
       const urls = await collectUrls(source);
@@ -101,8 +106,8 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
       report.found += found;
 
       for (const url of unique.slice(0, source.maxItems * 2)) {
-        if (report.published >= cap) break;
-        if (published >= source.maxItems) break;
+        if (report.published + report.wouldPublish >= cap) break;
+        if (okCount >= source.maxItems) break;
         try {
           const html = await fetchHtml(url);
           const extracted = extractArticleFromHtml(html, url);
@@ -117,10 +122,20 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
             report.skipped += 1;
             items.push({ url, status: "skipped", reason: result.reason, title: extracted.title });
           } else if (result.ok) {
-            imported += 1; published += 1;
-            report.imported += 1; report.published += 1;
-            report.articles.push({ title: result.title || extracted.title, slug: result.slug, url });
-            items.push({ url, status: "published", slug: result.slug, title: result.title || extracted.title });
+            okCount += 1;
+            const title = result.title || extracted.title;
+            if (report.dryRun) {
+              // Nothing is written in dry-run, so count it separately instead
+              // of claiming it was published.
+              report.wouldPublish += 1;
+              report.articles.push({ title, slug: result.slug, url });
+              items.push({ url, status: "dry-run", slug: result.slug, title });
+            } else {
+              imported += 1; published += 1;
+              report.imported += 1; report.published += 1;
+              report.articles.push({ title, slug: result.slug, url });
+              items.push({ url, status: "published", slug: result.slug, title });
+            }
           } else {
             failed += 1; report.failed += 1;
             items.push({ url, status: "failed", reason: result.reason, title: extracted.title });
@@ -136,7 +151,7 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
 
       await prisma.scrapeRun.update({
         where: { id: run.id },
-        data: { status: failed > 0 && published === 0 ? "FAILED" : failed > 0 ? "PARTIAL" : "SUCCESS", finishedAt: new Date(), found, imported, published, failed, items: items as any },
+        data: { status: failed > 0 && okCount === 0 ? "FAILED" : failed > 0 ? "PARTIAL" : "SUCCESS", finishedAt: new Date(), found, imported, published, failed, items: items as any },
       });
       await prisma.scrapeSource.update({ where: { id: source.id }, data: { lastRunAt: new Date(), lastError: failed > 0 ? items.filter(i=>i.status==="failed").slice(0,2).map(i=>String(i.reason||"")).join("; ") : null } });
     } catch (err) {
@@ -150,8 +165,8 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
   report.finishedAt = new Date().toISOString();
   const duration = fmtDuration(Date.now() - started);
   const lines = [
-    `${report.published > 0 ? "✅" : report.failed > 0 ? "⚠️" : "ℹ️"} Scrape harian selesai`,
-    `Tayang: ${report.published} · Skip: ${report.skipped} · Gagal: ${report.failed}`,
+    `${report.dryRun ? "🧪" : report.published > 0 ? "✅" : report.failed > 0 ? "⚠️" : "ℹ️"} Scrape harian selesai${report.dryRun ? " (DRY-RUN)" : ""}`,
+    `${report.dryRun ? `Akan tayang: ${report.wouldPublish}` : `Tayang: ${report.published}`} · Skip: ${report.skipped} · Gagal: ${report.failed}`,
     `Ditemukan: ${report.found} dari ${report.sources} sumber · ${duration}`,
   ];
   for (const a of report.articles.slice(0, 10)) lines.push(`• ${a.title.slice(0, 90)}`);

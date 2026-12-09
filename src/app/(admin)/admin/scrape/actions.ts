@@ -79,7 +79,8 @@ export async function runScrapeNowAction(formData: FormData): Promise<ScrapeForm
   try {
     const report = await runDailyScrape({ sourceId, dryRun, maxSources: sourceId ? 1 : 10, cronRunId: `manual-${Date.now()}` });
     revalidatePath("/admin/scrape");
-    return { error: null, ok: true, message: `Selesai: tayang ${report.published}, skip ${report.skipped}, gagal ${report.failed}.` };
+    const headline = dryRun ? `Dry-run selesai: akan tayang ${report.wouldPublish}` : `Selesai: tayang ${report.published}`;
+    return { error: null, ok: true, message: `${headline}, skip ${report.skipped}, gagal ${report.failed}.` };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Gagal menjalankan scrape." };
   }
