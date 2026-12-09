@@ -28,7 +28,7 @@ Deno.serve(async (request: Request) => {
     });
   }
 
-  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/publish_due_articles`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/publish_scheduled_articles`, {
     method: "POST",
     headers: {
       apikey: serviceRoleKey,
