@@ -69,7 +69,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/users">)
           </div>
         </dl>
 
-        <div className="mt-6 border-t border-line pt-6">
+        <div id="notifikasi" className="mt-6 scroll-mt-24 border-t border-line pt-6">
           <h2 className="text-sm font-semibold">Notifikasi email</h2>
           <p className="mt-1 text-sm text-ink-muted">
             {enabled

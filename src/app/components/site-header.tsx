@@ -3,11 +3,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { BellIcon, ChevronDownIcon, LayoutDashboardIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 import type { NavigationItem } from "@/lib/content";
 import type { LinkItemView } from "@/lib/settings";
 import type { Strings } from "@/lib/strings";
+import { signOutAction } from "@/lib/auth/actions";
 import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -103,6 +113,38 @@ function SearchForm({
   );
 }
 
+type AccountInfo = { name: string; email: string; isStaff: boolean };
+
+// Account identity lives in a cookie, and reading it during render would opt
+// every public page out of the cache. Fetch it after hydration instead. The
+// site header is only mounted under the public layout, so a fresh mount after
+// signing in is enough; explicit sign-out clears the state below.
+function useAccount() {
+  const [account, setAccount] = useState<AccountInfo | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/account", { cache: "no-store", headers: { accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : { account: null }))
+      .then((data: { account?: AccountInfo | null }) => {
+        if (!cancelled) setAccount(data.account ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setAccount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return [account, setAccount] as const;
+}
+
+function accountInitial(account: AccountInfo) {
+  const source = account.name?.trim() || account.email;
+  return source.charAt(0).toUpperCase();
+}
+
 export function SiteHeader({
   navigation,
   strings,
@@ -119,6 +161,15 @@ export function SiteHeader({
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [account, setAccount] = useAccount();
+  const [signingOut, startSignOut] = useTransition();
+
+  function handleSignOut() {
+    setAccount(null);
+    startSignOut(async () => {
+      await signOutAction();
+    });
+  }
   // Active-nav styling depends on usePathname. In the PPR static shell the
   // header is prerendered without a concrete pathname, so server HTML says
   // "inactive" while the first client render says "active" on `/` — a React
@@ -202,9 +253,34 @@ export function SiteHeader({
                       </li>
                     ))}
                     <li className="border-t border-line pt-2">
-                      <Link href="/users" className="block py-3 text-sm font-bold">
-                        Akun saya
-                      </Link>
+                      {account ? (
+                        <div className="py-3">
+                          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
+                            Masuk sebagai
+                          </p>
+                          <p className="mt-1 truncate text-sm font-bold">{account.email}</p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <Link
+                              href={account.isStaff ? "/admin" : "/users"}
+                              className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-surface-muted"
+                            >
+                              {account.isStaff ? "Panel redaksi" : "Akun saya"}
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={handleSignOut}
+                              disabled={signingOut}
+                              className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-surface-muted disabled:opacity-50"
+                            >
+                              {signingOut ? "Keluar…" : "Keluar"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <Link href="/users/signin" className="block py-3 text-sm font-bold">
+                          Masuk
+                        </Link>
+                      )}
                     </li>
                   </ul>
                 </div>
@@ -240,16 +316,78 @@ export function SiteHeader({
                 <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </button>
-            <Link
-              href="/users"
-              aria-label="Akun"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface-muted"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path d="M20 21a8 8 0 0 0-16 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
-              </svg>
-            </Link>
+            {account ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Akun ${account.email}`}
+                    className="flex h-10 min-w-0 items-center gap-2 rounded-md px-1.5 text-ink transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <span
+                      aria-hidden
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white"
+                    >
+                      {accountInitial(account)}
+                    </span>
+                    <span className="hidden max-w-40 truncate text-sm font-semibold md:block">
+                      {account.email}
+                    </span>
+                    <ChevronDownIcon className="hidden size-4 shrink-0 text-ink-muted md:block" aria-hidden />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuLabel className="flex flex-col gap-0.5">
+                    <span className="truncate text-sm font-semibold text-ink">{account.name}</span>
+                    <span className="break-all text-xs font-normal text-ink-muted">{account.email}</span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {account.isStaff ? (
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin" className="flex w-full items-center gap-2">
+                        <LayoutDashboardIcon aria-hidden />
+                        Panel redaksi
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : (
+                    <>
+                      <DropdownMenuItem asChild>
+                        <Link href="/users" className="flex w-full items-center gap-2">
+                          <UserRoundIcon aria-hidden />
+                          Akun saya
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/users#notifikasi" className="flex w-full items-center gap-2">
+                          <BellIcon aria-hidden />
+                          Notifikasi email
+                        </Link>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={signingOut}
+                    onSelect={handleSignOut}
+                  >
+                    <LogOutIcon aria-hidden />
+                    {signingOut ? "Keluar…" : "Keluar"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Link
+                href="/users/signin"
+                aria-label="Masuk akun"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface-muted"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path d="M20 21a8 8 0 0 0-16 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
+                </svg>
+              </Link>
+            )}
           </div>
         </div>
       </div>

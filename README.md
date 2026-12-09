@@ -75,6 +75,11 @@ Pintu masuk:
 - `/lupa-sandi` — minta tautan reset kata sandi.
 - `/reset-sandi` — atur kata sandi baru setelah membuka tautan email.
 
+Saat sudah masuk, header situs publik menampilkan email akun di kanan atas.
+Klik untuk membuka dropdown berisi akun saya/notifikasi email (pembaca), panel
+redaksi (staf), dan tombol keluar di paling bawah. Identitas diambil dari
+`/api/account` setelah halaman dimuat supaya halaman publik tetap bisa di-cache.
+
 SSO disiapkan untuk Google dan Apple. Aktifkan provider di Supabase
 **Authentication → Providers**, lalu daftarkan URL redirect:
 

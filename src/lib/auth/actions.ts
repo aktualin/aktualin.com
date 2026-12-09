@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { destroySession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -240,6 +241,13 @@ export async function signUpAction(
     status: "confirm",
     message: "Akun berhasil dibuat. Silakan cek email Anda untuk konfirmasi, lalu masuk.",
   };
+}
+
+// Used by the public-site account menu. Readers and staff both land back on the
+// homepage after signing out; the session cookies are the only state to clear.
+export async function signOutAction() {
+  await destroySession();
+  redirect("/");
 }
 
 // ─────────────────────────────── SSO / OAuth ────────────────────────────────
