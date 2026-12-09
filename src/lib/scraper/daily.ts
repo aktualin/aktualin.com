@@ -149,6 +149,9 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
         await sleep(400); // be gentle
       }
 
+      const sourceEmoji = failed > 0 ? "⚠️" : okCount > 0 ? "✅" : "ℹ️";
+      await sendTelegram(`${sourceEmoji} Sumber selesai: ${source.name}\nDitemukan: ${found} · Valid: ${okCount} · Gagal: ${failed}`);
+
       await prisma.scrapeRun.update({
         where: { id: run.id },
         data: { status: failed > 0 && okCount === 0 ? "FAILED" : failed > 0 ? "PARTIAL" : "SUCCESS", finishedAt: new Date(), found, imported, published, failed, items: items as any },
@@ -169,7 +172,10 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
     `${report.dryRun ? `Akan tayang: ${report.wouldPublish}` : `Tayang: ${report.published}`} · Skip: ${report.skipped} · Gagal: ${report.failed}`,
     `Ditemukan: ${report.found} dari ${report.sources} sumber · ${duration}`,
   ];
-  for (const a of report.articles.slice(0, 10)) lines.push(`• ${a.title.slice(0, 90)}`);
+  for (const a of report.articles.slice(0, 10)) {
+    lines.push(`• ${a.title.slice(0, 90)}`);
+    if (a.url) lines.push(`  🔗 ${a.url}`);
+  }
   if (report.articles.length > 10) lines.push(`…dan ${report.articles.length - 10} lainnya`);
   if (report.errors.length > 0) lines.push(`\nError: ${report.errors.slice(0, 3).join(" | ").slice(0, 400)}`);
   await sendTelegram(lines.join("\n"));
