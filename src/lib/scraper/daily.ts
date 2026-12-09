@@ -27,6 +27,8 @@ export interface DailyScrapeReport {
   failed: number;
   articles: Array<{ title: string; slug?: string; url: string }>;
   errors: string[];
+  /** Skip reasons from this run (title: reason) — for the Telegram summary. */
+  skipNotes: string[];
 }
 
 const DAILY_CAP = () => Math.max(1, Number(process.env.SCRAPER_DAILY_CAP || 50));
@@ -65,7 +67,7 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
   const started = Date.now();
   const report: DailyScrapeReport = {
     ok: true, dryRun: options.dryRun ?? false, startedAt: new Date(started).toISOString(), finishedAt: "",
-    sources: 0, found: 0, imported: 0, published: 0, wouldPublish: 0, skipped: 0, failed: 0, articles: [], errors: [],
+    sources: 0, found: 0, imported: 0, published: 0, wouldPublish: 0, skipped: 0, failed: 0, articles: [], errors: [], skipNotes: [],
   };
 
   const sources = await prisma.scrapeSource.findMany({
@@ -120,6 +122,7 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
           });
           if (result.skipped) {
             report.skipped += 1;
+            report.skipNotes.push(`${String(result.title ?? extracted.title).slice(0, 60)}: ${result.reason}`);
             items.push({ url, status: "skipped", reason: result.reason, title: extracted.title });
           } else if (result.ok) {
             okCount += 1;
@@ -178,6 +181,7 @@ export async function runDailyScrape(options: DailyScrapeOptions = {}): Promise<
   }
   if (report.articles.length > 10) lines.push(`…dan ${report.articles.length - 10} lainnya`);
   if (report.errors.length > 0) lines.push(`\nError: ${report.errors.slice(0, 3).join(" | ").slice(0, 400)}`);
+  if (report.skipNotes.length > 0) lines.push(`Skip: ${report.skipNotes.slice(0, 6).join(" | ").slice(0, 600)}`);
   await sendTelegram(lines.join("\n"));
 
   return report;
