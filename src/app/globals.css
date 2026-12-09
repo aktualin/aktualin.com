@@ -52,6 +52,11 @@ body {
 /* Article body set in the same serif for comfortable long-form reading. */
 .article-prose {
   font-family: var(--font-serif);
+  /* Ingested bodies often carry bare URLs, long code tokens or unbroken
+     strings. Without this they widen their grid/flex track and spill over the
+     sidebar (and the whole page gets a horizontal scrollbar). `anywhere`
+     also shrinks the min-content size, unlike `break-word`. */
+  overflow-wrap: anywhere;
 }
 
 /* Headline links stay quiet, warming to brand on hover — no underline noise. */

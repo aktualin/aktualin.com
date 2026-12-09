@@ -229,8 +229,8 @@ export default async function ArticlePage({ params }: PageProps<"/artikel/[slug]
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
-        <div>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
           <Suspense fallback={<div className="h-screen" />}>
             <ArticleBody params={params} />
           </Suspense>
@@ -238,7 +238,7 @@ export default async function ArticlePage({ params }: PageProps<"/artikel/[slug]
             <RelatedSection params={params} />
           </Suspense>
         </div>
-        <aside className="lg:border-l lg:border-line lg:pl-6">
+        <aside className="min-w-0 lg:border-l lg:border-line lg:pl-6">
           <div className="lg:sticky lg:top-32">
             <Suspense fallback={<div className="h-96" />}>
               <Sidebar />
