@@ -17,6 +17,8 @@ export interface PromptCandidate {
   publishedAt?: Date | string | null;
   url?: string | null;
   topics?: string[];
+  /** Source language. The rewrite keeps this language (no wholesale translation). */
+  language?: "id" | "en";
 }
 
 export interface PromptSource {

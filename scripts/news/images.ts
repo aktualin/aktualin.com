@@ -1,7 +1,9 @@
 import "dotenv/config";
 import { prisma } from "../../src/lib/prisma";
 
-// `npm run news:images -- [--limit 18] [--force] [--dry-run]`
+// `npm run news:images -- [--limit 18] [--force] [--dry-run] [--offset 0]`
+// Passes are independent: --offset/--limit slices (same createdAt order) let
+// several processes cover disjoint drafts in parallel.
 //
 // Gives every AI draft a licensed cover image: search Openverse (CC-licensed
 // pool), fall back to Wikimedia Commons, download the bytes into our own
@@ -226,6 +228,8 @@ async function main() {
   const dryRun = argv.includes("--dry-run");
   const onlySlug = flagValue(argv, "--slug");
   const queryOverride = flagValue(argv, "--query");
+  const offsetRaw = Number(flagValue(argv, "--offset") ?? 0);
+  const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.trunc(offsetRaw) : 0;
 
   const articles = await prisma.article.findMany({
     where: {
@@ -235,6 +239,7 @@ async function main() {
       ...(onlySlug ? { slug: onlySlug } : {}),
     },
     orderBy: { createdAt: "asc" },
+    skip: offset,
     take: limit,
     select: { id: true, slug: true, title: true, coverId: true, category: { select: { slug: true } } },
   });

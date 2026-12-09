@@ -86,7 +86,13 @@ export async function generateDraftForCandidate(
 
   const candidate = await prisma.newsCandidate.findUnique({
     where: { id: input.candidateId },
-    include: { sources: { orderBy: { isPrimary: "desc" } }, article: { select: { id: true } } },
+    include: {
+      sources: {
+        orderBy: { isPrimary: "desc" },
+        include: { source: { select: { language: true } } },
+      },
+      article: { select: { id: true } },
+    },
   });
   if (!candidate) throw new DraftGenerationError("Kandidat tidak ditemukan.");
   if (candidate.article) {
@@ -118,6 +124,12 @@ export async function generateDraftForCandidate(
   }
 
   const title = (candidate.editorialTitle?.trim() || candidate.originalTitle).trim();
+  // Rewrite in the primary source's language (id stays id, en stays en).
+  const primaryLanguage =
+    candidate.sources.find((source) => source.isPrimary)?.source?.language ??
+    candidate.sources[0]?.source?.language ??
+    "id";
+  const language: "id" | "en" = primaryLanguage.toLowerCase().startsWith("en") ? "en" : "id";
   const prompt = buildArticlePrompt(
     {
       title: candidate.originalTitle,
@@ -128,6 +140,7 @@ export async function generateDraftForCandidate(
       publishedAt: candidate.publishedAt,
       url: candidate.url,
       topics: candidate.topics,
+      language,
     },
     candidate.sources.map((source) => ({
       outletName: source.outletName,
@@ -163,71 +176,75 @@ export async function generateDraftForCandidate(
   const words = contentText.split(/\s+/).filter(Boolean).length;
   const seoDescription = (candidate.summary?.trim() || contentText.slice(0, 160)).slice(0, 160);
 
-  // Slug lookup does its own round trips — keep it outside the transaction
-  // (the pooler's default 5s interactive-transaction timeout is too tight).
+  // Slug lookup does its own round trips — keep it outside the write phase.
+  // Writes are sequential on purpose: DATABASE_URL is the transaction-mode
+  // pooler (port 6543, pgbouncer=true), where interactive transactions fail
+  // to start ("Unable to start a transaction in the given time"). The article
+  // create is the atomic unit (nested sources); revision/candidate updates
+  // follow, and a failure after the create removes the orphan article.
   const slug = await uniqueSlug(slugify(title));
 
-  const article = await prisma.$transaction(
-    async (tx) => {
-      const created = await tx.article.create({
-        data: {
-          slug,
-        title,
-        summary: seoDescription,
-        content,
-        contentText,
-        status: "DRAFT",
-        readMinutes: Math.max(1, Math.round(words / 200)),
-        seoTitle: title.slice(0, 70),
-        seoDescription,
-        seoKeywords: candidate.topics.length
-          ? candidate.topics.join(", ")
-          : `${category.name.toLowerCase()}, ${candidate.categorySlug}`,
-        originalTitle: candidate.originalTitle,
-        originalUrl: candidate.url,
-        originalPublishedAt: candidate.publishedAt,
-        verificationStatus: effectiveVerification,
-        trendingScore: candidate.trendingScore,
-        aiAssisted: true,
-        aiModel: result.model,
-        candidateId: candidate.id,
-        categoryId: category.id,
-        authorId: input.authorId,
-        sources: {
-          create: candidate.sources.map((source) => ({
-            outletName: source.outletName,
-            title: source.title,
-            url: source.url,
-            publishedAt: source.publishedAt,
-            excerpt: source.excerpt,
-            isPrimary: source.isPrimary,
-          })),
-        },
+  const article = await prisma.article.create({
+    data: {
+      slug,
+      title,
+      summary: seoDescription,
+      content,
+      contentText,
+      status: "DRAFT",
+      readMinutes: Math.max(1, Math.round(words / 200)),
+      seoTitle: title.slice(0, 70),
+      seoDescription,
+      seoKeywords: candidate.topics.length
+        ? candidate.topics.join(", ")
+        : `${category.name.toLowerCase()}, ${candidate.categorySlug}`,
+      originalTitle: candidate.originalTitle,
+      originalUrl: candidate.url,
+      originalPublishedAt: candidate.publishedAt,
+      verificationStatus: effectiveVerification,
+      trendingScore: candidate.trendingScore,
+      aiAssisted: true,
+      aiModel: result.model,
+      candidateId: candidate.id,
+      categoryId: category.id,
+      authorId: input.authorId,
+      sources: {
+        create: candidate.sources.map((source) => ({
+          outletName: source.outletName,
+          title: source.title,
+          url: source.url,
+          publishedAt: source.publishedAt,
+          excerpt: source.excerpt,
+          isPrimary: source.isPrimary,
+        })),
       },
-    });
-    await tx.articleRevision.create({
+    },
+  });
+
+  try {
+    await prisma.articleRevision.create({
       data: {
-        articleId: created.id,
+        articleId: article.id,
         revisionNumber: 1,
-        title: created.title,
-        summary: created.summary,
+        title: article.title,
+        summary: article.summary,
         content,
         contentText,
         status: "DRAFT",
         savedById: input.authorId,
       },
     });
-      await tx.newsCandidate.update({
-        where: { id: candidate.id },
-        data: {
-          status: "USED",
-          ...(singleSourceException ? { verification: "SINGLE_SOURCE" as const } : {}),
-        },
-      });
-      return created;
-    },
-    { timeout: 30_000, maxWait: 10_000 },
-  );
+    await prisma.newsCandidate.update({
+      where: { id: candidate.id },
+      data: {
+        status: "USED",
+        ...(singleSourceException ? { verification: "SINGLE_SOURCE" as const } : {}),
+      },
+    });
+  } catch (error) {
+    await prisma.article.delete({ where: { id: article.id } }).catch(() => undefined);
+    throw error;
+  }
 
   return {
     articleId: article.id,

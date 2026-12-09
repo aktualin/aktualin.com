@@ -19,7 +19,7 @@ Footer baru sesuai referensi + sistem newsletter lengkap.
 - [x] Ikon sosial WhatsApp, Facebook, Instagram (ikon brand)
 - [x] Form newsletter
 - [x] Logo `public/logo.png`
-- [x] PT OPEN THINKING MACHINE, Jl Sekecariu No 39, Bandung, Jawa Barat
+- [x] PT OPEN THINKING MACHINE, Kota Bandung, Jawa Barat
 - [x] Copyright + Terms + Privacy
 
 ### Newsletter

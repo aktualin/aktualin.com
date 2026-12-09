@@ -57,7 +57,7 @@ export const STRING_DEFAULTS = {
   "footer.subscribe": "Berlangganan",
   "footer.emailPlaceholder": "Alamat email Anda",
   "footer.company": "PT OPEN THINKING MACHINE",
-  "footer.address": "Jl Sekecariu No 39, Bandung, Jawa Barat",
+  "footer.address": "Kota Bandung, Jawa Barat",
   "footer.rights": "Seluruh hak cipta dilindungi undang-undang.",
 
   "footer.faqDesc": "Jawaban atas pertanyaan yang paling sering diajukan.",

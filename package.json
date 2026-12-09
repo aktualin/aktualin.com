@@ -12,6 +12,7 @@
     "seed:content": "tsx scripts/seed-content.ts",
     "news:ingest": "tsx scripts/news/ingest.ts",
     "news:generate": "tsx scripts/news/generate.ts",
+    "news:publish-bulk": "tsx scripts/news/publish-bulk.ts",
     "news:images": "tsx scripts/news/images.ts",
     "econ:sync": "tsx scripts/econ/sync.ts",
     "db:studio": "prisma studio",

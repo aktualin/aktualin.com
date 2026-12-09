@@ -83,22 +83,26 @@ export async function recordUsage(
   };
   const cost = safeCost(input.costUsd);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.aiUsage.create({
-      data: {
-        runId: input.runId,
-        providerId: input.providerId ?? null,
-        model: input.model,
-        promptTokens,
-        completionTokens,
-        costUsd: cost,
-        latencyMs: Math.max(0, Math.round(input.latencyMs)),
-        articleId: input.articleId ?? null,
-        candidateId: input.candidateId ?? null,
-      },
-    });
+  // Sequential writes, not an interactive transaction: DATABASE_URL goes
+  // through the transaction-mode pooler (pgbouncer), where interactive
+  // transactions intermittently fail to start. If a follow-up write fails,
+  // the usage row is removed so accounting never double-counts.
+  const usageRow = await prisma.aiUsage.create({
+    data: {
+      runId: input.runId,
+      providerId: input.providerId ?? null,
+      model: input.model,
+      promptTokens,
+      completionTokens,
+      costUsd: cost,
+      latencyMs: Math.max(0, Math.round(input.latencyMs)),
+      articleId: input.articleId ?? null,
+      candidateId: input.candidateId ?? null,
+    },
+  });
 
-    await tx.aiRun.update({
+  try {
+    await prisma.aiRun.update({
       where: { id: input.runId },
       data: {
         promptTokens: { increment: promptTokens },
@@ -112,12 +116,15 @@ export async function recordUsage(
     });
 
     if (input.providerId) {
-      await tx.aiProvider.update({
+      await prisma.aiProvider.update({
         where: { id: input.providerId },
         data: { spentUsd: { increment: cost } },
       });
     }
-  });
+  } catch (error) {
+    await prisma.aiUsage.delete({ where: { id: usageRow.id } }).catch(() => undefined);
+    throw error;
+  }
 
   return { costUsd: cost, estimatedCost: input.estimatedCost, usage };
 }
