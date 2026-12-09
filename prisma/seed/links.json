@@ -1,7 +1,7 @@
 [
   {
     "placement": "FOOTER",
-    "heading": "Tentang Aktualin",
+    "heading": "Tentang",
     "order": 1,
     "items": [
       {
@@ -17,14 +17,14 @@
         "href": "/halaman/pedoman-media-siber"
       },
       {
-        "label": "Karier",
-        "href": "/halaman/karier"
+        "label": "Kebijakan Privasi",
+        "href": "/halaman/kebijakan-privasi"
       }
     ]
   },
   {
     "placement": "FOOTER",
-    "heading": "Bantuan",
+    "heading": "Layanan",
     "order": 2,
     "items": [
       {
@@ -32,16 +32,12 @@
         "href": "/halaman/kontak"
       },
       {
-        "label": "Kirim Tip Berita",
-        "href": "/halaman/kirim-tip-berita"
+        "label": "Iklan",
+        "href": "/halaman/iklan"
       },
       {
-        "label": "Pasang Iklan",
-        "href": "/halaman/pasang-iklan"
-      },
-      {
-        "label": "Berlangganan",
-        "href": "/halaman/berlangganan"
+        "label": "FAQ",
+        "href": "/halaman/faq"
       }
     ]
   },
@@ -51,20 +47,8 @@
     "order": 3,
     "items": [
       {
-        "label": "Kebijakan Privasi",
-        "href": "/halaman/kebijakan-privasi"
-      },
-      {
         "label": "Syarat & Ketentuan",
         "href": "/halaman/syarat-ketentuan"
-      },
-      {
-        "label": "Kebijakan Kuki",
-        "href": "/halaman/kebijakan-kuki"
-      },
-      {
-        "label": "Hak Jawab",
-        "href": "/halaman/hak-jawab"
       }
     ]
   },
@@ -74,45 +58,22 @@
     "order": 1,
     "items": [
       {
+        "label": "WhatsApp",
+        "href": "https://wa.me/6283130100036",
+        "icon": "whatsapp",
+        "isExternal": true
+      },
+      {
         "label": "Facebook",
-        "href": "https://www.facebook.com",
+        "href": "https://web.facebook.com/profile.php?id=61595992754577",
         "icon": "facebook",
         "isExternal": true
       },
       {
-        "label": "X",
-        "href": "https://x.com",
-        "icon": "x",
-        "isExternal": true
-      },
-      {
         "label": "Instagram",
-        "href": "https://www.instagram.com",
+        "href": "https://instagram.com/aktualintm",
         "icon": "instagram",
         "isExternal": true
-      },
-      {
-        "label": "YouTube",
-        "href": "https://www.youtube.com",
-        "icon": "youtube",
-        "isExternal": true
-      },
-      {
-        "label": "WhatsApp",
-        "href": "https://wa.me",
-        "icon": "whatsapp",
-        "isExternal": true
-      }
-    ]
-  },
-  {
-    "placement": "UTILITY",
-    "heading": null,
-    "order": 1,
-    "items": [
-      {
-        "label": "Topik",
-        "href": "/topik"
       }
     ]
   },
@@ -121,6 +82,12 @@
     "heading": null,
     "order": 1,
     "items": [
+      {
+        "label": "WhatsApp",
+        "href": "https://wa.me/?text={title}%20{url}",
+        "icon": "whatsapp",
+        "isExternal": true
+      },
       {
         "label": "Facebook",
         "href": "https://www.facebook.com/sharer/sharer.php?u={url}",
@@ -134,16 +101,47 @@
         "isExternal": true
       },
       {
-        "label": "WhatsApp",
-        "href": "https://wa.me/?text={title}%20{url}",
-        "icon": "whatsapp",
+        "label": "Telegram",
+        "href": "https://t.me/share/url?url={url}&text={title}",
+        "icon": "telegram",
         "isExternal": true
+      },
+      {
+        "label": "LinkedIn",
+        "href": "https://www.linkedin.com/sharing/share-offsite/?url={url}",
+        "icon": "linkedin",
+        "isExternal": true
+      },
+      {
+        "label": "Threads",
+        "href": "https://www.threads.net/intent/post?text={title}%20{url}",
+        "icon": "threads",
+        "isExternal": true
+      },
+      {
+        "label": "Email",
+        "href": "mailto:?subject={title}&body={url}",
+        "icon": "mail",
+        "isExternal": false
       },
       {
         "label": "Salin Tautan",
         "href": "copy",
-        "icon": "copy"
+        "icon": "copy",
+        "isExternal": false
+      },
+      {
+        "label": "Bagikan",
+        "href": "share",
+        "icon": "share",
+        "isExternal": false
       }
     ]
+  },
+  {
+    "placement": "UTILITY",
+    "heading": null,
+    "order": 1,
+    "items": []
   }
 ]

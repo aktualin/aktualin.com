@@ -15,6 +15,55 @@ const MAX_IMAGE_WIDTH = 1600;
 
 export const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 
+// Non-image attachments. The allowlist is deliberately explicit: an uploaded
+// file is served back from object storage, so anything active (HTML, SVG with
+// scripts, executables) must never be accepted here.
+export const FILE_TYPES = new Set([
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "text/csv",
+  "application/csv",
+  "application/vnd.ms-excel",
+  "application/zip",
+  "application/x-zip-compressed",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+  "image/tiff",
+]);
+
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+const FILE_EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "text/csv": "csv",
+  "application/csv": "csv",
+  "application/vnd.ms-excel": "csv",
+  "application/zip": "zip",
+  "application/x-zip-compressed": "zip",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "image/gif": "gif",
+  "image/tiff": "tiff",
+};
+
+function fileExtension(filename: string, mimeType: string) {
+  const fromName = /\.([a-z0-9]{1,8})$/i.exec(filename)?.[1]?.toLowerCase();
+  return fromName && /^[a-z0-9]+$/.test(fromName)
+    ? fromName
+    : (FILE_EXTENSIONS[mimeType] ?? "bin");
+}
+
+
 function baseName(filename: string) {
   return filename
     .replace(/\.[^.]+$/, "")
@@ -91,6 +140,58 @@ export async function ingestImage(file: File, uploadedById: string) {
 
   return { asset } as const;
 }
+
+// Non-image attachments are stored byte-for-byte. They never go through sharp,
+// and the extension follows the declared MIME so the stored object downloads
+// with a predictable name.
+export async function ingestFile(file: File, uploadedById: string) {
+  if (file.size <= 0) {
+    return { error: "Berkas kosong." } as const;
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    return { error: "Berkas melebihi 25 MB." } as const;
+  }
+
+  const mimeType = file.type.toLowerCase();
+  if (!FILE_TYPES.has(mimeType)) {
+    return {
+      error: `Tipe berkas ${file.type || "tidak dikenal"} tidak diizinkan. Gunakan PDF, DOCX, XLSX, PPTX, CSV, ZIP, atau gambar.`,
+    } as const;
+  }
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const date = new Date();
+  const hash = contentHash(bytes);
+  const storageKey =
+    `file/${date.getUTCFullYear()}/${String(date.getUTCMonth() + 1).padStart(2, "0")}/` +
+    `${baseName(file.name)}-${hash}.${fileExtension(file.name, mimeType)}`;
+
+  const url = await putObject({ key: storageKey, body: bytes, contentType: mimeType });
+  const handle = await uniqueHandle(file.name);
+
+  const asset = await prisma.mediaAsset.create({
+    data: {
+      kind: "FILE",
+      url,
+      storageKey,
+      mimeType,
+      byteSize: bytes.byteLength,
+      // The download card reads alt as the original filename; keep it verbatim
+      // (truncated well below the column's practical limits).
+      alt: file.name.slice(0, 300),
+      handle,
+      uploadedById,
+    },
+  });
+
+  return { asset } as const;
+}
+
+export const FILE_LIMITS = {
+  maxBytes: MAX_FILE_BYTES,
+  types: FILE_TYPES,
+  accept: [...FILE_TYPES].join(","),
+};
 
 export function videoStorageKey(filename: string) {
   // The content hash cannot exist before the browser uploads, so use a random

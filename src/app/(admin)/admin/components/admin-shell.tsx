@@ -14,6 +14,10 @@ import {
   Users,
   ExternalLink,
   LibraryBig,
+  Sparkles,
+  Mail,
+  Rss,
+  TrendingUp,
 } from "lucide-react";
 import {
   Breadcrumb,
@@ -56,6 +60,7 @@ const GROUPS: SidebarNavGroup[] = [
         ],
       },
       { url: "/admin/media", title: "Media", icon: <ImageIcon /> },
+      { url: "/admin/kandidat", title: "Kandidat Berita", icon: <Rss />, adminOnly: true },
     ],
   },
   {
@@ -98,6 +103,9 @@ const GROUPS: SidebarNavGroup[] = [
       },
       { url: "/admin/strings", title: "Teks Situs", icon: <Type />, adminOnly: true },
       { url: "/admin/links", title: "Tautan", icon: <Link2 />, adminOnly: true },
+      { url: "/admin/newsletter", title: "Newsletter", icon: <Mail />, adminOnly: true },
+      { url: "/admin/ekonomi", title: "Ekonomi", icon: <TrendingUp />, adminOnly: true },
+      { url: "/admin/ai", title: "AI", icon: <Sparkles />, adminOnly: true },
       {
         url: "/admin/users",
         title: "Pengguna",

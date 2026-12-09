@@ -32,6 +32,8 @@ async function loadMedia(content: string) {
         height: row.height,
         posterUrl: row.posterUrl,
         durationMs: row.durationMs,
+        mimeType: row.mimeType,
+        byteSize: row.byteSize,
       },
     ]),
   );

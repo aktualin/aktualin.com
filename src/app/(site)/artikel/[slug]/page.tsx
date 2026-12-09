@@ -17,12 +17,18 @@ import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 import { ArticleContent } from "@/app/components/article-content";
 import { MostReadList } from "@/app/components/most-read-list";
 import { ShareRow } from "@/app/components/share-row";
+import { ShareRail } from "@/app/components/share-rail";
 import { authorSlug } from "@/lib/seo";
 
 export const instant = false;
 
 export async function generateStaticParams() {
   const slugs = await getPublishedSlugs(50);
+  // Cache Components rejects an empty generateStaticParams at build time.
+  // Before the first story is published (e.g. a fresh newsroom where Fase 6
+  // drafts are still in review) fall back to a sentinel slug that resolves
+  // to notFound() above — the route stays buildable with zero articles.
+  if (slugs.length === 0) return [{ slug: "__belum-ada-artikel__" }];
   return slugs.map((slug) => ({ slug }));
 }
 
@@ -53,6 +59,11 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
   if (!article) notFound();
 
   const shareItems = shareGroups.flatMap((group) => group.items);
+  // Share intents must carry the absolute canonical URL, not whatever host the
+  // reader happens to be on. NEXT_PUBLIC_SITE_URL is the source of truth; the
+  // official domain is the fallback when it is not configured.
+  const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://aktualin.com").replace(/\/+$/, "");
+  const pageUrl = `${shareOrigin}/artikel/${article.slug}`;
   const tree = await compileArticleBody(article.id, article.content);
 
   const newsArticleJsonLd = buildNewsArticleJsonLd(article, strings);
@@ -145,32 +156,38 @@ async function ArticleBody({ params }: { params: Promise<{ slug: string }> }) {
         </figure>
       )}
 
-      <ShareRow
-        heading={strings["section.share"]}
-        title={article.title}
-        items={shareItems}
-      />
+      <div className="mt-6 flex gap-5">
+        <ShareRail title={article.title} items={shareItems} pageUrl={pageUrl} />
+        <div className="min-w-0 flex-1">
+          <ShareRow
+            heading={strings["section.share"]}
+            title={article.title}
+            items={shareItems}
+            pageUrl={pageUrl}
+          />
 
-      <div className="article-prose mt-6 max-w-[42rem]">
-        <ArticleContent tree={tree} videoTitle={strings["article.videoTitle"]} />
-      </div>
+          <div className="article-prose mt-6 max-w-[42rem]">
+            <ArticleContent tree={tree} videoTitle={strings["article.videoTitle"]} />
+          </div>
 
-      {article.topics.length > 0 && (
-        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
-          <span className="text-sm font-semibold text-ink-muted">
-            {strings["section.relatedTopics"]}
-          </span>
-          {article.topics.map((topic) => (
-            <Link
-              key={topic.slug}
-              href={`/topik/${topic.slug}`}
-              className="inline-block rounded-full border border-line-strong px-3 py-1 text-sm font-medium text-ink-soft transition-colors hover:border-ink hover:text-brand"
-            >
-              {topic.name}
-            </Link>
-          ))}
+          {article.topics.length > 0 && (
+            <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
+              <span className="text-sm font-semibold text-ink-muted">
+                {strings["section.relatedTopics"]}
+              </span>
+              {article.topics.map((topic) => (
+                <Link
+                  key={topic.slug}
+                  href={`/topik/${topic.slug}`}
+                  className="inline-block rounded-full border border-line-strong px-3 py-1 text-sm font-medium text-ink-soft transition-colors hover:border-ink hover:text-brand"
+                >
+                  {topic.name}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </article>
   );
 }

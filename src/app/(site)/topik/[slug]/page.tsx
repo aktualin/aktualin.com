@@ -8,6 +8,9 @@ import { StoryCard, type StoryCardLabels } from "@/app/components/story-card";
 
 export async function generateStaticParams() {
   const slugs = await getTopicSlugs();
+  // Cache Components rejects an empty list at build time; the sentinel
+  // resolves to notFound() (see artikel/[slug] for the same pattern).
+  if (slugs.length === 0) return [{ slug: "__belum-ada-topik__" }];
   return slugs.map((slug) => ({ slug }));
 }
 

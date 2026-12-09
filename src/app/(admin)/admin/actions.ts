@@ -141,6 +141,27 @@ function tiptapJsonToMarkdown(json: Prisma.InputJsonValue | undefined): string {
       return `| ${cells.join(" | ")} |\n`;
     }
     if (record.type === "tableHeader" || record.type === "tableCell") return childText();
+    if (record.type === "sandboxEmbed") {
+      const attrs =
+        typeof record.attrs === "object" && record.attrs
+          ? (record.attrs as Record<string, unknown>)
+          : {};
+      const lang =
+        attrs.lang === "js" || attrs.lang === "css" ? attrs.lang : "html";
+      const code =
+        typeof attrs.code === "string" ? attrs.code.replace(/\r\n?/g, "\n") : "";
+      const longestFence = Math.max(
+        0,
+        ...Array.from(code.matchAll(/`+/g), (match) => match[0].length),
+      );
+      const fence = "`".repeat(Math.max(3, longestFence + 1));
+      const height = Number(attrs.height);
+      const meta =
+        Number.isFinite(height) && height !== 360
+          ? ` height=${Math.round(Math.min(2000, Math.max(120, height)))}`
+          : "";
+      return `\n\n${fence}embed-${lang}${meta}\n${code}\n${fence}\n\n`;
+    }
     if (record.type === "embed" || record.type === "image") return `${inlineText(record)}\n\n`;
     return children.map((child, childIndex) => blockText(child, ordered, childIndex)).join("");
   };

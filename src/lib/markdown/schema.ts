@@ -21,6 +21,13 @@ export const articleSchema: Schema = {
       "dataHeight",
       "dataPoster",
       "dataDuration",
+      "dataLang",
+      "dataCode",
+      "dataFilename",
+      "dataMime",
+      "dataSize",
+      "dataIndicator",
+      "dataRange",
     ],
   },
 };

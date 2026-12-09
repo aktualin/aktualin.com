@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Image as ImageIcon, Link2, Upload, X } from "lucide-react";
+import { FileText, Image as ImageIcon, Link2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export interface MediaAssetOption {
   id: string;
-  kind: "IMAGE" | "VIDEO";
+  kind: "IMAGE" | "VIDEO" | "FILE";
   url?: string;
   handle: string;
   alt: string;
@@ -29,7 +29,7 @@ export function MediaPickerModal({
   onClose: () => void;
   onSelect: (assets: MediaAssetOption[]) => void;
   multiple?: boolean;
-  kind?: "IMAGE" | "VIDEO";
+  kind?: "IMAGE" | "VIDEO" | "FILE";
 }) {
   const [assets, setAssets] = useState<MediaAssetOption[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -44,7 +44,11 @@ export function MediaPickerModal({
     const response = await fetch("/api/admin/media");
     const payload = await response.json().catch(() => ({}));
     if (response.ok) {
-      setAssets((payload.data as MediaAssetOption[]).filter((item) => kind === "IMAGE" ? item.kind === "IMAGE" : true));
+      setAssets((payload.data as MediaAssetOption[]).filter((item) => {
+        if (kind === "IMAGE") return item.kind === "IMAGE";
+        if (kind === "FILE") return item.kind === "FILE";
+        return true;
+      }));
     }
   }
 
@@ -62,12 +66,15 @@ export function MediaPickerModal({
     try {
       const uploaded: MediaAssetOption[] = [];
       for (const file of Array.from(files)) {
-        if (file.type.startsWith("image/")) {
+        // Video does not belong in the picker (it needs the presign route), but
+        // images and attachments both go through the direct upload endpoint.
+        if (file.type.startsWith("video/")) continue;
+        {
           const body = new FormData();
           body.set("file", file);
           const response = await fetch("/api/admin/uploads", { method: "POST", body });
           const payload = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(payload.error ?? "Unggahan gambar gagal.");
+          if (!response.ok) throw new Error(payload.error ?? "Unggahan berkas gagal.");
           const handle = payload.data.handle as string;
           await loadAssets();
           const library = await fetch("/api/admin/media").then((item) => item.json());
@@ -166,6 +173,13 @@ export function MediaPickerModal({
                     <div className="relative aspect-[4/3] bg-surface-muted">
                       {asset.kind === "VIDEO" ? (
                         <video src={asset.url} muted preload="metadata" className="h-full w-full object-cover" />
+                      ) : asset.kind === "FILE" ? (
+                        <span className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
+                          <FileText className="size-7 text-ink-muted" />
+                          <span className="line-clamp-2 text-[11px] font-semibold text-ink-soft">
+                            {asset.alt || asset.handle}
+                          </span>
+                        </span>
                       ) : (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={asset.url} alt={asset.alt || asset.handle} className="h-full w-full object-cover" />
@@ -183,8 +197,8 @@ export function MediaPickerModal({
             <div className="rounded-xl border border-dashed border-line-strong p-8 text-center">
               <Upload className="mx-auto size-8 text-ink-muted" />
               <p className="mt-3 text-sm font-semibold">Unggah satu atau banyak berkas</p>
-              <p className="mt-1 text-xs text-ink-muted">Gambar diproses ke WebP. Video mendukung MP4/WebM.</p>
-              <Input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" className="mx-auto mt-4 max-w-sm" onChange={(event) => void uploadFiles(event.target.files)} disabled={busy} />
+              <p className="mt-1 text-xs text-ink-muted">Gambar diproses ke WebP. Video mendukung MP4/WebM. Dokumen (PDF/DOCX/XLSX/PPTX/CSV/ZIP) maks 25 MB.</p>
+              <Input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/csv,application/zip" className="mx-auto mt-4 max-w-sm" onChange={(event) => void uploadFiles(event.target.files)} disabled={busy} />
               {status && <p className="mt-3 text-sm text-ink-muted">{status}</p>}
             </div>
           )}
@@ -236,7 +250,7 @@ export function MediaPickerField({
   initialValue?: string;
   initialLabel?: string;
   options: MediaAssetOption[];
-  kind?: "IMAGE" | "VIDEO";
+  kind?: "IMAGE" | "VIDEO" | "FILE";
 }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(initialValue ?? "");

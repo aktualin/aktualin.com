@@ -46,6 +46,58 @@ export const STRING_DEFAULTS = {
   "badge.live": "Live",
 
   "footer.follow": "Ikuti Kami",
+  "footer.getInTouch": "Hubungi Kami",
+  "footer.contactIntro":
+    "Punya pertanyaan, tip berita, atau masukan? Tim Aktualin siap membantu.",
+  "footer.faq": "FAQ",
+  "footer.contact": "Kontak",
+  "footer.newsletter": "Newsletter",
+  "footer.newsletterDesc":
+    "Dapatkan ringkasan berita terpenting setiap hari langsung di email Anda.",
+  "footer.subscribe": "Berlangganan",
+  "footer.emailPlaceholder": "Alamat email Anda",
+  "footer.company": "PT OPEN THINKING MACHINE",
+  "footer.address": "Jl Sekecariu No 39, Bandung, Jawa Barat",
+  "footer.rights": "Seluruh hak cipta dilindungi undang-undang.",
+
+  "footer.faqDesc": "Jawaban atas pertanyaan yang paling sering diajukan.",
+  "footer.contactDesc": "Kirim pertanyaan, tip berita, atau masukan ke redaksi.",
+  "footer.newsletterDescShort": "Ringkasan berita terpenting, langsung ke email Anda.",
+  "footer.newsletterTitle": "Newsletter Aktualin",
+  "footer.newsletterNote": "Tanpa spam. Berhenti berlangganan kapan saja.",
+  "footer.links": "Tautan",
+  "footer.terms": "Syarat & Ketentuan",
+  "footer.privacy": "Kebijakan Privasi",
+  "footer.backToTop": "Kembali ke atas",
+
+  "newsletter.welcomeSubject": "Selamat datang di newsletter Aktualin",
+  "newsletter.welcomeBody":
+    "Terima kasih telah berlangganan newsletter Aktualin. Kami akan mengirimkan ringkasan berita terpenting langsung ke email Anda.",
+  "newsletter.unsubscribeLabel": "Berhenti berlangganan",
+  "newsletter.unsubscribeTitle": "Berhenti berlangganan",
+  "newsletter.unsubscribeSuccess":
+    "Alamat email Anda telah dihapus dari daftar newsletter Aktualin.",
+  "newsletter.unsubscribeInvalid":
+    "Tautan berhenti berlangganan tidak valid atau sudah kedaluwarsa.",
+  "newsletter.subscribeSuccess":
+    "Terima kasih! Pendaftaran Anda sudah kami terima.",
+  "newsletter.subscribeError":
+    "Pendaftaran gagal. Silakan coba lagi dalam beberapa saat.",
+  "newsletter.alreadySubscribed": "Email ini sudah terdaftar.",
+  "newsletter.emailPlaceholder": "Alamat email Anda",
+  "newsletter.footerNote":
+    "Anda menerima email ini karena mendaftar di newsletter Aktualin.",
+  "newsletter.pending": "Mengirim…",
+  "newsletter.previouslyUnsubscribed":
+    "Email ini sebelumnya berhenti berlangganan. Hubungi redaksi jika ingin mendaftar lagi.",
+  "newsletter.invalidEmail": "Masukkan alamat email yang valid.",
+  "newsletter.rateLimited":
+    "Terlalu banyak percobaan dari jaringan ini. Coba lagi beberapa saat lagi.",
+
+  "share.copy": "Salin Tautan",
+  "share.copied": "Tautan disalin",
+  "share.native": "Bagikan",
+  "share.emailSubject": "Artikel dari Aktualin",
 
   "topic.eyebrow": "Topik",
   "topic.pageEyebrow": "Topik Aktualin",

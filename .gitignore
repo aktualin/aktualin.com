@@ -57,3 +57,5 @@ prisma/user-credentials.local.txt
 .claude
 .codebase-memory
 .remember
+.vscode
+.github

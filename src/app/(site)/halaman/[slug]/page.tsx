@@ -10,6 +10,9 @@ import { ArticleContent } from "@/app/components/article-content";
 
 export async function generateStaticParams() {
   const rows = await getPageSlugs();
+  // Cache Components rejects an empty list at build time; the sentinel
+  // resolves to notFound() (see artikel/[slug] for the same pattern).
+  if (rows.length === 0) return [{ slug: "__belum-ada-halaman__" }];
   return rows.map((row) => ({ slug: row.slug }));
 }
 

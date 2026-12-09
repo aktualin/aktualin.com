@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
+import {
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type ReactNodeViewProps,
+} from "@tiptap/react";
 import { BubbleMenu, FloatingMenu } from "@tiptap/react/menus";
 import { Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -35,6 +40,7 @@ import {
   Table as TableIcon,
   Image as ImageIcon,
   Code2,
+  SquareCode,
   Minus,
   Link as LinkIcon,
   Unlink,
@@ -46,6 +52,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MediaPickerModal, type MediaAssetOption } from "../media/media-picker";
+import { SandboxEmbed, encodeEmbedCode } from "@/app/components/sandbox-embed";
+import { EmbedDialog, type EmbedPayload } from "./embed-dialog";
 
 const Embed = Node.create({
   name: "embed",
@@ -67,6 +75,72 @@ const Embed = Node.create({
     return ["div", { "data-embed-provider": HTMLAttributes.provider, "data-embed-url": HTMLAttributes.url, "data-embed-title": HTMLAttributes.title, "data-embed-width": HTMLAttributes.width, "data-embed-height": HTMLAttributes.height }];
   },
 });
+
+const SandboxEmbedNode = Node.create({
+  name: "sandboxEmbed",
+  group: "block",
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      lang: { default: "html" },
+      code: { default: "" },
+      height: { default: "360" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "div[data-sandbox-embed]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "div",
+      {
+        "data-sandbox-embed": HTMLAttributes.lang,
+        "data-sandbox-code": HTMLAttributes.code,
+        "data-sandbox-height": HTMLAttributes.height,
+      },
+    ];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(SandboxEmbedNodeView);
+  },
+});
+
+function SandboxEmbedNodeView({ node }: ReactNodeViewProps) {
+  const lang =
+    node.attrs.lang === "js" || node.attrs.lang === "css" ? node.attrs.lang : "html";
+  const code = typeof node.attrs.code === "string" ? node.attrs.code : "";
+  const height = Number(node.attrs.height) || 360;
+  let encoded = "";
+  try {
+    encoded = encodeEmbedCode(code);
+  } catch {
+    encoded = "";
+  }
+
+  return (
+    <NodeViewWrapper className="my-3 overflow-hidden rounded-lg border border-line">
+      <div contentEditable={false}>
+        <div className="flex items-center justify-between bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink-muted">
+          <span>Embed {lang.toUpperCase()}</span>
+          <span>{height}px</span>
+        </div>
+        {encoded ? (
+          <div className="[&>div]:my-0 [&>div]:rounded-none [&>div]:border-0">
+            <SandboxEmbed
+              code={encoded}
+              lang={lang}
+              height={Math.min(height, 320)}
+              title="Pratinjau embed"
+            />
+          </div>
+        ) : (
+          <p className="px-3 py-4 text-sm text-brand">Kode embed kosong.</p>
+        )}
+      </div>
+    </NodeViewWrapper>
+  );
+}
 
 const ToolbarButton = ({
   active,
@@ -107,6 +181,7 @@ export function TiptapEditor({
 }) {
   const [embedUrl, setEmbedUrl] = useState("");
   const [embedOpen, setEmbedOpen] = useState(false);
+  const [sandboxEmbedOpen, setSandboxEmbedOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
@@ -131,6 +206,7 @@ export function TiptapEditor({
       CharacterCount,
       Placeholder.configure({ placeholder: "Mulai menulis laporan…" }),
       Embed,
+      SandboxEmbedNode,
     ],
     content: initialJson && typeof initialJson === "object" ? initialJson : "",
     editorProps: {
@@ -200,6 +276,18 @@ export function TiptapEditor({
     setEmbedOpen(false);
   }
 
+  function insertSandboxEmbed(payload: EmbedPayload) {
+    if (!editor) return;
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: "sandboxEmbed",
+        attrs: { lang: payload.lang, code: payload.code, height: String(payload.height) },
+      })
+      .run();
+  }
+
   function insertSelectedMedia() {
     if (!editor) return;
     setMediaPickerOpen(true);
@@ -250,6 +338,7 @@ export function TiptapEditor({
         <ToolbarButton label="Sisipkan tabel" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon className="size-4" /></ToolbarButton>
         <ToolbarButton label="Sisipkan media" onClick={insertSelectedMedia}><ImageIcon className="size-4" /></ToolbarButton>
         <ToolbarButton label="Sisipkan embed" onClick={() => setEmbedOpen((open) => !open)}><ExternalLink className="size-4" /></ToolbarButton>
+        <ToolbarButton label="Sisipkan embed HTML/JS/CSS" onClick={() => setSandboxEmbedOpen(true)}><SquareCode className="size-4" /></ToolbarButton>
         <ToolbarButton label={fullscreen ? "Keluar layar penuh" : "Layar penuh"} onClick={() => setFullscreen((value) => !value)}>
           {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
         </ToolbarButton>
@@ -267,6 +356,12 @@ export function TiptapEditor({
           <Button type="button" size="sm" onClick={insertEmbed}>Sisipkan</Button>
         </div>
       )}
+
+      <EmbedDialog
+        open={sandboxEmbedOpen}
+        onClose={() => setSandboxEmbedOpen(false)}
+        onInsert={insertSandboxEmbed}
+      />
 
       <MediaPickerModal
         open={mediaPickerOpen}

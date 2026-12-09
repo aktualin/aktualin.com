@@ -3,6 +3,9 @@ import type { Root } from "hast";
 import { toJsxRuntime, type Components } from "hast-util-to-jsx-runtime";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { YouTubeEmbed } from "@/app/components/youtube-embed";
+import { SandboxEmbed } from "@/app/components/sandbox-embed";
+import { ChartEmbed } from "@/app/components/chart-embed";
+import { Download, FileText } from "lucide-react";
 
 // Article bodies are Markdown; this is the only place the reader-facing markup
 // for them is shaped. Classes mirror what the old block renderer produced, so
@@ -125,6 +128,61 @@ function buildComponents(videoTitle: string): Components {
       if (embed === "youtube" && attr("id")) {
         return (
           <YouTubeEmbed id={attr("id")!} title={attr("title") ?? videoTitle} />
+        );
+      }
+
+      if (embed === "sandbox" && attr("lang") && attr("code")) {
+        return (
+          <SandboxEmbed code={attr("code")!} lang={attr("lang")!} height={attr("height")} />
+        );
+      }
+
+      if (embed === "chart") {
+        return (
+          <ChartEmbed
+            indicator={attr("indicator")}
+            range={attr("range")}
+            title={attr("title")}
+          />
+        );
+      }
+
+      if (embed === "media-file" && attr("url")) {
+        const sizeBytes = Number(attr("size"));
+        const sizeLabel = Number.isFinite(sizeBytes) && sizeBytes > 0
+          ? sizeBytes >= 1024 * 1024
+            ? `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+            : `${Math.max(1, Math.round(sizeBytes / 1024))} KB`
+          : "";
+        const mimeLabel = attr("mime")?.split("/").pop()?.toUpperCase() ?? "BERKAS";
+        return (
+          <figure className="my-6 rounded-lg border border-line bg-surface p-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-brand">
+                <FileText className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-ink">{attr("filename") ?? "Berkas lampiran"}</p>
+                <p className="text-xs text-ink-muted">
+                  {mimeLabel}
+                  {sizeLabel ? ` · ${sizeLabel}` : ""}
+                </p>
+                {(attr("caption") || attr("credit")) && (
+                  <p className="mt-1 text-xs text-ink-muted">
+                    {attr("caption")}
+                    {attr("credit") && <span className="ml-1 font-semibold">({attr("credit")})</span>}
+                  </p>
+                )}
+              </div>
+              <a
+                href={attr("url")!}
+                className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+              >
+                <Download className="size-4" aria-hidden />
+                Unduh
+              </a>
+            </div>
+          </figure>
         );
       }
 

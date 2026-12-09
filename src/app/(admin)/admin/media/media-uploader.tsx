@@ -8,6 +8,21 @@ import { Label } from "@/components/ui/label";
 
 const MAX_IMAGE_MB = 10;
 const MAX_VIDEO_MB = 200;
+const MAX_FILE_MB = 25;
+
+const FILE_ACCEPT = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "text/csv",
+  "application/zip",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+].join(",");
 
 type Status = { tone: "idle" | "busy" | "error" | "ok"; message: string };
 
@@ -42,6 +57,16 @@ export function MediaUploader() {
     const response = await fetch("/api/admin/uploads", { method: "POST", body });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error ?? "Unggahan gagal.");
+    return payload.data as { handle: string };
+  }
+
+  async function uploadFile(file: File) {
+    const body = new FormData();
+    body.set("file", file);
+    body.set("kind", "FILE");
+    const response = await fetch("/api/admin/uploads", { method: "POST", body });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error ?? "Unggahan berkas gagal.");
     return payload.data as { handle: string };
   }
 
@@ -86,14 +111,19 @@ export function MediaUploader() {
     try {
       for (const file of Array.from(files)) {
         const isVideo = file.type.startsWith("video/");
-        const limit = (isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB) * 1024 * 1024;
+        const isImage = file.type.startsWith("image/") && !isVideo;
+        const limit = (isVideo ? MAX_VIDEO_MB : isImage ? MAX_IMAGE_MB : MAX_FILE_MB) * 1024 * 1024;
         if (file.size > limit) {
           throw new Error(
-            `${file.name}: melebihi ${isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB} MB.`,
+            `${file.name}: melebihi ${isVideo ? MAX_VIDEO_MB : isImage ? MAX_IMAGE_MB : MAX_FILE_MB} MB.`,
           );
         }
         setStatus({ tone: "busy", message: `Mengunggah ${file.name}…` });
-        const asset = isVideo ? await uploadVideo(file) : await uploadImage(file);
+        const asset = isVideo
+          ? await uploadVideo(file)
+          : isImage
+            ? await uploadImage(file)
+            : await uploadFile(file);
         setStatus({ tone: "ok", message: `Selesai: ${asset.handle}` });
       }
       router.refresh();
@@ -112,7 +142,8 @@ export function MediaUploader() {
       </Label>
       <p className="mt-1 text-xs text-ink-muted">
         Gambar (JPEG/PNG/WebP, maks 10 MB) diubah ke WebP 1600px. Video MP4/WebM
-        (maks 200 MB) diunggah langsung ke Supabase Storage.
+        (maks 200 MB) diunggah langsung ke Supabase Storage. Dokumen (PDF, DOCX,
+        XLSX, PPTX, CSV, ZIP, maks 25 MB) disimpan sebagai lampiran unduhan.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Input
@@ -120,7 +151,7 @@ export function MediaUploader() {
           ref={fileInput}
           type="file"
           multiple
-          accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm"
+          accept={`image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,${FILE_ACCEPT}`}
           disabled={busy}
           onChange={(event) => void handleFiles(event.target.files)}
           className="max-w-sm"

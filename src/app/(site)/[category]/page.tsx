@@ -16,6 +16,9 @@ import { MostReadList } from "@/app/components/most-read-list";
 
 export async function generateStaticParams() {
   const slugs = await getCategorySlugs();
+  // Cache Components rejects an empty list at build time; the sentinel
+  // resolves to notFound() (see artikel/[slug] for the same pattern).
+  if (slugs.length === 0) return [{ category: "__belum-ada-kategori__" }];
   return slugs.map((category) => ({ category }));
 }
 

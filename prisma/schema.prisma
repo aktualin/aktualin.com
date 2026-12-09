@@ -40,6 +40,52 @@ enum ArticleFormat {
 enum MediaKind {
   IMAGE
   VIDEO
+  // Non-image attachments (PDF, DOCX, …) linked from articles and pages.
+  FILE
+}
+
+// Newsroom aggregation: where a candidate story is in the desk pipeline.
+enum NewsCandidateStatus {
+  NEW
+  VERIFIED
+  REJECTED
+  USED
+}
+
+// How many independent sources back a story's facts.
+enum VerificationStatus {
+  UNVERIFIED
+  SINGLE_SOURCE
+  CROSS_CHECKED
+  NEEDS_REVIEW
+}
+
+enum AiRunStatus {
+  RUNNING
+  PAUSED_BUDGET
+  COMPLETED
+  FAILED
+}
+
+enum NewsletterSubscriberStatus {
+  ACTIVE
+  UNSUBSCRIBED
+  BOUNCED
+}
+
+enum NewsletterCampaignStatus {
+  DRAFT
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+}
+
+enum NewsletterDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
 }
 
 // How an article uses a shared asset.
@@ -120,14 +166,15 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  articles           Article[]          @relation("ArticleAuthor")
-  reviewedArticles   Article[]          @relation("ArticleReviewer")
-  researches         Research[]         @relation("ResearchAuthor")
-  reviewedResearches Research[]         @relation("ResearchReviewer")
-  researchPurchases  ResearchPurchase[]
-  subscriptions      Subscription[]
-  avatar             MediaAsset?        @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
-  uploads            MediaAsset[]       @relation("MediaUploader")
+  articles            Article[]            @relation("ArticleAuthor")
+  reviewedArticles    Article[]            @relation("ArticleReviewer")
+  researches          Research[]           @relation("ResearchAuthor")
+  reviewedResearches  Research[]           @relation("ResearchReviewer")
+  researchPurchases   ResearchPurchase[]
+  subscriptions       Subscription[]
+  avatar              MediaAsset?          @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
+  uploads             MediaAsset[]         @relation("MediaUploader")
+  newsletterCampaigns NewsletterCampaign[] @relation("NewsletterCampaignSender")
 
   @@index([role])
 }
@@ -213,26 +260,41 @@ model Article {
   // Keep the story out of search engines (embargo, duplicates, sensitive).
   noIndex        Boolean @default(false)
 
+  // Provenance for aggregated stories: what the desk started from, and how far
+  // the facts were checked before publishing.
+  originalTitle       String?
+  originalUrl         String?
+  originalPublishedAt DateTime?
+  verificationStatus  VerificationStatus @default(UNVERIFIED)
+  trendingScore       Float?
+  // Set when an AI model drafted or rewrote the story, with the model id used.
+  aiAssisted          Boolean            @default(false)
+  aiModel             String?
+  // One article per candidate; keeps the desk from writing a story twice.
+  candidateId         String?            @unique
+
   categoryId    String
   authorId      String
   reviewerId    String?
   coverId       String?
   socialImageId String?
 
-  category     Category       @relation(fields: [categoryId], references: [id])
+  category     Category            @relation(fields: [categoryId], references: [id])
   // onUpdate: Cascade lets the one-off Supabase Auth migration rewrite User.id
   // to the auth UUID without first dropping every foreign key by hand.
-  author       User           @relation("ArticleAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
-  reviewer     User?          @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  cover        MediaAsset?    @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
+  author       User                @relation("ArticleAuthor", fields: [authorId], references: [id], onUpdate: Cascade)
+  reviewer     User?               @relation("ArticleReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cover        MediaAsset?         @relation("ArticleCover", fields: [coverId], references: [id], onDelete: SetNull)
   // 1.91:1 image for Open Graph/Twitter/WhatsApp previews. Falls back to the
   // cover when unset; portrait covers crop badly in link previews.
-  socialImage  MediaAsset?    @relation("ArticleSocialImage", fields: [socialImageId], references: [id], onDelete: SetNull)
+  socialImage  MediaAsset?         @relation("ArticleSocialImage", fields: [socialImageId], references: [id], onDelete: SetNull)
   media        ArticleMedia[]
-  topics       Topic[]        @relation("ArticleTopics")
-  searchChunks SearchChunk[]  @relation("ArticleSearchChunks")
+  topics       Topic[]             @relation("ArticleTopics")
+  searchChunks SearchChunk[]       @relation("ArticleSearchChunks")
   revisions    ArticleRevision[]
   publishLogs  ArticlePublishLog[]
+  candidate    NewsCandidate?      @relation("CandidateArticle", fields: [candidateId], references: [id], onDelete: SetNull)
+  sources      ArticleSource[]
 
   @@index([status, publishedAt])
   @@index([status, scheduledAt])
@@ -243,22 +305,22 @@ model Article {
 }
 
 model ArticleRevision {
-  id             String   @id @default(cuid())
+  id             String        @id @default(cuid())
   articleId      String
   revisionNumber Int
   title          String
   kicker         String?
   summary        String
-  content        String   @default("")
+  content        String        @default("")
   contentJson    Json?
   contentHtml    String?
-  contentText    String   @default("")
+  contentText    String        @default("")
   status         ArticleStatus
   scheduledAt    DateTime?
   publishedAt    DateTime?
-  metadata       Json     @default("{}")
+  metadata       Json          @default("{}")
   savedById      String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime      @default(now())
 
   article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
 
@@ -361,7 +423,7 @@ model SearchChunk {
   section         String?
   categoryName    String
   authorName      String
-  articleFormat   ArticleFormat        @default(STANDARD)
+  articleFormat   ArticleFormat                          @default(STANDARD)
   publishedAt     DateTime?
   url             String
   accessLevel     ResearchAccess                         @default(PUBLIC)
@@ -405,25 +467,27 @@ model SearchIndexJob {
 // One asset library for the whole newsroom. An asset is uploaded once and can
 // be a cover, a gallery item, an inline body image, a topic hero or an avatar.
 model MediaAsset {
-  id         String    @id @default(cuid())
-  kind       MediaKind @default(IMAGE)
+  id            String    @id @default(cuid())
+  kind          MediaKind @default(IMAGE)
   // Public URL = Supabase Storage public base + "/" + storageKey, denormalised
   // so reads never need the bucket configuration.
-  url        String
-  storageKey String    @unique
-  mimeType   String
-  byteSize   Int
-  alt        String    @default("")
-  caption    String?
-  credit     String?
-  width      Int?
-  height     Int?
+  url           String
+  storageKey    String    @unique
+  mimeType      String
+  byteSize      Int
+  alt           String    @default("")
+  caption       String?
+  credit        String?
+  width         Int?
+  height        Int?
   // VIDEO only: poster frame and duration for the <video> element.
-  posterUrl  String?
-  durationMs Int?
+  posterUrl     String?
+  durationMs    Int?
   // Short, stable, human-typed handle used inside Markdown:
   // ::media{handle="pelabuhan-kontainer"}
-  handle     String    @unique
+  handle        String    @unique
+  // Download counter for FILE attachments.
+  downloadCount Int       @default(0)
 
   uploadedById String?
   createdAt    DateTime @default(now())
@@ -521,4 +585,270 @@ model LinkItem {
   group LinkGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@index([groupId, order])
+}
+
+// ───────────────────────────── News intelligence ─────────────────────────────
+// Aggregation pipeline: outlets we watch (NewsSource), the stories they carry
+// (NewsCandidate) and the per-outlet links backing each story (CandidateSource).
+model NewsSource {
+  id                  String   @id @default(cuid())
+  name                String
+  slug                String   @unique
+  homepageUrl         String
+  rssUrl              String   @unique
+  // Category the desk usually files this outlet under; editors can override.
+  defaultCategorySlug String?
+  language            String   @default("id")
+  country             String   @default("ID")
+  // 0–100 trust weight, used to rank candidates and cross-checks.
+  credibility         Int      @default(50)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  candidates CandidateSource[]
+
+  @@index([isActive])
+}
+
+model NewsCandidate {
+  id               String              @id @default(cuid())
+  originalTitle    String
+  editorialTitle   String?
+  url              String              @unique
+  canonicalUrl     String?
+  outletName       String
+  publishedAt      DateTime
+  eventAt          DateTime?
+  categorySlug     String
+  summary          String              @default("")
+  topics           String[]            @default([])
+  imageUrl         String?
+  fingerprint      String
+  // Groups near-duplicate stories across outlets into one desk item.
+  clusterKey       String
+  relevanceScore   Float               @default(0)
+  popularityScore  Float               @default(0)
+  coverageScore    Float               @default(0)
+  recencyScore     Float               @default(0)
+  developmentScore Float               @default(0)
+  trendingScore    Float               @default(0)
+  scoreNotes       String?
+  verification     VerificationStatus  @default(UNVERIFIED)
+  status           NewsCandidateStatus @default(NEW)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  sources CandidateSource[]
+  article Article?          @relation("CandidateArticle")
+
+  @@index([status, trendingScore])
+  @@index([categorySlug, publishedAt])
+  @@index([clusterKey])
+  @@index([fingerprint])
+}
+
+model CandidateSource {
+  id          String    @id @default(cuid())
+  candidateId String
+  sourceId    String?
+  outletName  String
+  title       String
+  url         String
+  publishedAt DateTime?
+  excerpt     String?
+  isPrimary   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  candidate NewsCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  source    NewsSource?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@unique([candidateId, url])
+  @@index([sourceId])
+}
+
+// Frozen provenance attached to a published article: the exact links and
+// headlines the story was built from, kept even if the candidate is deleted.
+model ArticleSource {
+  id          String    @id @default(cuid())
+  articleId   String
+  outletName  String
+  title       String
+  url         String
+  publishedAt DateTime?
+  accessedAt  DateTime  @default(now())
+  excerpt     String?
+  isPrimary   Boolean   @default(false)
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, url])
+  @@index([articleId])
+}
+
+// ─────────────────────────────── AI accounting ───────────────────────────────
+model AiProvider {
+  id             String    @id @default(cuid())
+  label          String    @unique
+  baseUrl        String
+  model          String
+  fallbackModel  String?
+  // API key stored encrypted; keyHint is the display-safe tail (e.g. "…a1b2").
+  apiKeyCipher   String
+  keyHint        String
+  budgetUsd      Float     @default(0)
+  spentUsd       Float     @default(0)
+  isActive       Boolean   @default(true)
+  lastBalanceUsd Float?
+  lastCheckedAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  runs   AiRun[]
+  usages AiUsage[]
+
+  @@index([isActive])
+}
+
+model AiRun {
+  id               String      @id @default(cuid())
+  providerId       String?
+  // Free-form job kind, e.g. "summarize", "translate", "rewrite".
+  kind             String
+  status           AiRunStatus @default(RUNNING)
+  model            String
+  totalItems       Int         @default(0)
+  completedItems   Int         @default(0)
+  failedItems      Int         @default(0)
+  promptTokens     Int         @default(0)
+  completionTokens Int         @default(0)
+  costUsd          Float       @default(0)
+  error            String?
+  startedAt        DateTime    @default(now())
+  finishedAt       DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  provider AiProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  usages   AiUsage[]
+
+  @@index([status, startedAt])
+}
+
+model AiUsage {
+  id               String   @id @default(cuid())
+  runId            String
+  providerId       String?
+  articleId        String?
+  candidateId      String?
+  model            String
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  costUsd          Float    @default(0)
+  latencyMs        Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  run      AiRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  provider AiProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([runId])
+  @@index([articleId])
+  @@index([createdAt])
+}
+
+// ──────────────────────────────── Economy ────────────────────────────────────
+model ExchangeRate {
+  id        String   @id @default(cuid())
+  base      String   @default("USD")
+  quote     String   @default("IDR")
+  rate      Float
+  // MARKET, JISDOR, BI_RATE, …
+  rateType  String   @default("MARKET")
+  provider  String
+  sourceUrl String?
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@unique([base, quote, rateType, date])
+  @@index([rateType, date])
+}
+
+model EconomicIndicator {
+  id         String   @id @default(cuid())
+  // Stable machine key, e.g. "inflation_yoy", "bi_rate".
+  key        String
+  label      String
+  value      Float
+  unit       String
+  period     String?
+  asOf       DateTime @db.Date
+  sourceName String
+  sourceUrl  String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([key, asOf])
+  @@index([key, asOf])
+}
+
+// ────────────────────────────── Newsletter ───────────────────────────────────
+model NewsletterSubscriber {
+  id               String                     @id @default(cuid())
+  email            String                     @unique
+  name             String?
+  status           NewsletterSubscriberStatus @default(ACTIVE)
+  source           String                     @default("footer")
+  unsubscribeToken String                     @unique
+  // Salted hash only — never the raw IP.
+  ipHash           String?
+  confirmedAt      DateTime?
+  unsubscribedAt   DateTime?
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  deliveries NewsletterDelivery[]
+
+  @@index([status, createdAt])
+}
+
+model NewsletterCampaign {
+  id              String                   @id @default(cuid())
+  subject         String
+  previewText     String?
+  contentHtml     String
+  contentText     String                   @default("")
+  contentJson     Json?
+  status          NewsletterCampaignStatus @default(DRAFT)
+  totalRecipients Int                      @default(0)
+  sentCount       Int                      @default(0)
+  failedCount     Int                      @default(0)
+  sentById        String?
+  sentAt          DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  sentBy     User?                @relation("NewsletterCampaignSender", fields: [sentById], references: [id], onDelete: SetNull)
+  deliveries NewsletterDelivery[]
+
+  @@index([status, createdAt])
+}
+
+model NewsletterDelivery {
+  id           String                   @id @default(cuid())
+  campaignId   String
+  subscriberId String
+  // Denormalised so delivery logs survive an address change.
+  email        String
+  status       NewsletterDeliveryStatus @default(PENDING)
+  error        String?
+  sentAt       DateTime?
+  createdAt    DateTime                 @default(now())
+
+  campaign   NewsletterCampaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  subscriber NewsletterSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, subscriberId])
+  @@index([campaignId, status])
+  @@index([subscriberId])
 }

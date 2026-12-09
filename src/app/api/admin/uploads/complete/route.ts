@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getApiUser } from "@/lib/auth/dal";
-import { uniqueHandle } from "@/lib/admin/media-upload";
+import { uniqueHandle, FILE_LIMITS } from "@/lib/admin/media-upload";
 import { headObject, publicUrl } from "@/lib/storage";
 import { invalidateMedia } from "@/lib/revalidate";
 
@@ -11,6 +11,9 @@ const bodySchema = z.object({
   storageKey: z.string().min(1),
   filename: z.string().min(1),
   contentType: z.string().min(1),
+  // VIDEO is the original use of this endpoint; FILE lets an attachment be
+  // uploaded straight to storage and recorded the same verified way.
+  kind: z.enum(["VIDEO", "FILE"]).default("VIDEO"),
   durationMs: z.number().int().positive().max(60 * 60 * 1000).optional(),
 });
 
@@ -23,7 +26,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 400 });
   }
 
-  const { storageKey, filename, contentType, durationMs } = parsed.data;
+  const { storageKey, filename, contentType, kind, durationMs } = parsed.data;
 
   const head = await headObject(storageKey);
   if (!head) {
@@ -33,6 +36,15 @@ export async function POST(request: Request) {
   const byteSize = head.ContentLength ?? 0;
   if (byteSize <= 0) {
     return Response.json({ error: "Objek kosong." }, { status: 400 });
+  }
+
+  if (kind === "FILE") {
+    if (!FILE_LIMITS.types.has(contentType)) {
+      return Response.json({ error: "Tipe berkas tidak diizinkan." }, { status: 415 });
+    }
+    if (byteSize > FILE_LIMITS.maxBytes) {
+      return Response.json({ error: "Berkas melebihi 25 MB." }, { status: 413 });
+    }
   }
 
   const existing = await prisma.mediaAsset.findUnique({
@@ -45,13 +57,13 @@ export async function POST(request: Request) {
 
   const asset = await prisma.mediaAsset.create({
     data: {
-      kind: "VIDEO",
+      kind,
       url: publicUrl(storageKey),
       storageKey,
       mimeType: contentType,
       byteSize,
-      alt: "",
-      durationMs: durationMs ?? null,
+      alt: kind === "FILE" ? filename.slice(0, 300) : "",
+      durationMs: kind === "VIDEO" ? (durationMs ?? null) : null,
       handle: await uniqueHandle(filename),
       uploadedById: user.id,
     },

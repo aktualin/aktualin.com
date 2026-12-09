@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { FileText } from "lucide-react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth/dal";
@@ -35,6 +36,8 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
         caption: true,
         credit: true,
         byteSize: true,
+        mimeType: true,
+        downloadCount: true,
         width: true,
         height: true,
         articleMedia: { select: { articleId: true } },
@@ -81,6 +84,16 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
                     preload="metadata"
                     className="h-full w-full object-contain"
                   />
+                ) : asset.kind === "FILE" ? (
+                  <span className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+                    <FileText className="size-9 text-ink-muted" />
+                    <span className="line-clamp-2 text-sm font-semibold">
+                      {asset.alt || asset.handle}
+                    </span>
+                    <span className="text-xs text-ink-muted">
+                      {asset.mimeType} · {formatBytes(asset.byteSize)}
+                    </span>
+                  </span>
                 ) : (
                   <Image
                     src={asset.url}
@@ -145,16 +158,31 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
                 <p className="text-xs text-ink-muted">
                   {formatBytes(asset.byteSize)}
                   {asset.width && asset.height ? ` · ${asset.width}×${asset.height}` : ""}
+                  {asset.kind === "FILE" ? ` · ${asset.downloadCount} unduhan` : ""}
                   {inUse
                     ? ` · dipakai ${asset.coverOf.length} sampul, ${asset.articleMedia.length} galeri`
                     : " · belum dipakai"}
                 </p>
 
+                {asset.kind === "FILE" && (
+                  <p className="rounded bg-surface-muted px-2 py-1.5 font-mono text-[11px] text-ink-soft">
+                    {`::download{handle="${asset.handle}"}`}
+                  </p>
+                )}
+
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" size="sm">
                     Simpan
                   </Button>
-                  <CopyHandle handle={asset.handle} />
+                  <CopyHandle
+                    handle={asset.handle}
+                    text={
+                      asset.kind === "FILE"
+                        ? `::download{handle="${asset.handle}"}`
+                        : undefined
+                    }
+                    label={asset.kind === "FILE" ? "Salin directive" : undefined}
+                  />
                 </div>
               </form>
 

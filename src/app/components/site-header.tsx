@@ -119,6 +119,16 @@ export function SiteHeader({
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // Active-nav styling depends on usePathname. In the PPR static shell the
+  // header is prerendered without a concrete pathname, so server HTML says
+  // "inactive" while the first client render says "active" on `/` — a React
+  // #418 hydration mismatch. Gate it on mount: the first client render then
+  // matches the server (inactive), and the effect applies the real state.
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Close the overlays whenever the route changes.
   useEffect(() => {
@@ -127,7 +137,7 @@ export function SiteHeader({
   }, [pathname]);
 
   const isActive = (slug: string) =>
-    pathname === `/${slug}` || pathname.startsWith(`/${slug}/`);
+    mounted && (pathname === `/${slug}` || pathname.startsWith(`/${slug}/`));
 
   return (
     <header className="sticky top-0 z-40 bg-surface">
@@ -239,9 +249,9 @@ export function SiteHeader({
           <NavigationMenuList className="justify-center gap-1">
             <NavigationMenuItem>
               <NavigationMenuLink asChild>
-                <Link href="/" className={navItemClass(pathname === "/")}>
+                <Link href="/" className={navItemClass(mounted && pathname === "/")}>
                   {strings["nav.home"]}
-                  {pathname === "/" && <ActiveRule />}
+                  {mounted && pathname === "/" && <ActiveRule />}
                 </Link>
               </NavigationMenuLink>
             </NavigationMenuItem>

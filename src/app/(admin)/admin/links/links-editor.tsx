@@ -5,6 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  SHARE_ICON_KEYS,
+  SHARE_ICON_LABELS,
+  ShareIcon,
+  resolveShareIconKey,
+} from "@/components/icons/social-icons";
+import {
   saveLinksAction,
   type LinkGroupDraft,
   type LinkItemDraft,
@@ -44,7 +50,7 @@ const PLACEMENTS: {
     key: "SHARE",
     title: "Bagikan artikel",
     description:
-      "Baris tombol bagikan di bawah artikel. Gunakan {url} dan {title} pada tujuan; tulis copy untuk tombol salin tautan.",
+      "Baris tombol bagikan di bawah artikel. Gunakan {url} dan {title} pada tujuan; tulis copy untuk tombol salin tautan. Pilih ikon brand yang sesuai.",
     heading: false,
   },
 ];
@@ -235,7 +241,7 @@ export function LinksEditor({
                     {group.items.map((item, itemIndex) => (
                       <div
                         key={itemIndex}
-                        className="grid gap-2 rounded-lg border border-line bg-surface-muted/40 p-3 sm:grid-cols-[1fr_1.4fr_6rem_auto]"
+                        className="grid gap-2 rounded-lg border border-line bg-surface-muted/40 p-3 sm:grid-cols-[1fr_1.4fr_9rem_auto]"
                       >
                         <div className="space-y-1">
                           <Label
@@ -315,16 +321,47 @@ export function LinksEditor({
                           >
                             Ikon
                           </Label>
-                          <Input
-                            id={`${placement.key}-${groupIndex}-${itemIndex}-icon`}
-                            value={item.icon}
-                            onChange={(event) =>
-                              patchItem(placement.key, groupIndex, itemIndex, {
-                                icon: event.target.value,
-                              })
-                            }
-                            className="font-mono text-xs"
-                          />
+                          {placement.key === "SHARE" ? (
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-soft"
+                                aria-hidden
+                              >
+                                <ShareIcon name={item.icon} size={18} />
+                              </span>
+                              <select
+                                id={`${placement.key}-${groupIndex}-${itemIndex}-icon`}
+                                value={resolveShareIconKey(item.icon) ?? item.icon}
+                                onChange={(event) =>
+                                  patchItem(placement.key, groupIndex, itemIndex, {
+                                    icon: event.target.value,
+                                  })
+                                }
+                                className="h-9 w-full rounded-md border border-line-strong bg-surface px-2 text-sm"
+                              >
+                                <option value="">— Tanpa ikon —</option>
+                                {SHARE_ICON_KEYS.map((key) => (
+                                  <option key={key} value={key}>
+                                    {SHARE_ICON_LABELS[key]}
+                                  </option>
+                                ))}
+                                {item.icon && !resolveShareIconKey(item.icon) && (
+                                  <option value={item.icon}>{item.icon} (lama)</option>
+                                )}
+                              </select>
+                            </div>
+                          ) : (
+                            <Input
+                              id={`${placement.key}-${groupIndex}-${itemIndex}-icon`}
+                              value={item.icon}
+                              onChange={(event) =>
+                                patchItem(placement.key, groupIndex, itemIndex, {
+                                  icon: event.target.value,
+                                })
+                              }
+                              className="font-mono text-xs"
+                            />
+                          )}
                         </div>
 
                         <div className="flex flex-col justify-between gap-1 pt-1">
