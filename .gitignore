@@ -59,3 +59,5 @@ prisma/user-credentials.local.txt
 .remember
 .vscode
 .github
+# Supabase CLI local state
+supabase/.temp
