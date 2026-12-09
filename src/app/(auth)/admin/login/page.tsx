@@ -11,11 +11,20 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const ERROR_MESSAGES: Record<string, string> = {
+  oauth: "Masuk dengan Google atau Apple gagal atau dibatalkan.",
+  auth: "Tautan masuk tidak valid atau sudah kedaluwarsa. Coba lagi.",
+  inactive: "Akun ini sedang dinonaktifkan.",
+  noaccount: "Akun ini belum terdaftar. Minta administrator menambahkan akun Anda.",
+  notstaff: "Akun ini tidak punya akses ke panel redaksi.",
+};
+
 export default async function LoginPage({ searchParams }: PageProps<"/admin/login">) {
   await connection();
   const strings = await getStrings();
   const params = await searchParams;
   const next = Array.isArray(params.next) ? params.next[0] : params.next;
+  const errorKey = Array.isArray(params.error) ? params.error[0] : params.error;
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
@@ -28,7 +37,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
           <span className="text-brand">.</span>
         </Link>
 
-        <LoginForm audience="admin" next={next} />
+        <LoginForm
+          audience="admin"
+          next={next}
+          initialError={errorKey ? (ERROR_MESSAGES[errorKey] ?? null) : null}
+          forgotHref="/lupa-sandi?audience=admin"
+        />
 
         <p className="px-6 text-center text-xs text-muted-foreground">
           Pembaca?{" "}

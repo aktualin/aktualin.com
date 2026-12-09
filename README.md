@@ -57,7 +57,7 @@ src/lib/storage.ts          Klien S3 untuk Supabase Storage (media).
 
 ## Autentikasi
 
-Login memakai **Supabase Auth, email + password**. Tidak ada SSO.
+Login memakai **Supabase Auth**: email + kata sandi, plus SSO Google/Apple.
 
 - Identitas, kata sandi, konfirmasi email dan sesi disimpan Supabase di
   `auth.users` / `auth.sessions` — semua akun terlihat di dashboard
@@ -70,11 +70,30 @@ Login memakai **Supabase Auth, email + password**. Tidak ada SSO.
 Pintu masuk:
 
 - `/admin/login` — panel redaksi (`ADMIN`, `WRITER`, `REVIEWER`).
-- `/users/signin` — akun pembaca (`CUSTOMER`).
+- `/users/signin` — masuk akun pembaca (`CUSTOMER`).
+- `/users/daftar` — daftar akun pembaca mandiri (role otomatis `CUSTOMER`).
+- `/lupa-sandi` — minta tautan reset kata sandi.
+- `/reset-sandi` — atur kata sandi baru setelah membuka tautan email.
 
-Akun harus punya metadata row; email tanpa row akan ditolak saat login
-(invite-only). Admin membuat akun dari `/admin/users` (email + kata sandi), atau
-lewat skrip:
+SSO disiapkan untuk Google dan Apple. Aktifkan provider di Supabase
+**Authentication → Providers**, lalu daftarkan URL redirect:
+
+```
+https://aktualin.com/auth/callback
+http://localhost:3000/auth/callback
+```
+
+Callback yang sama menangani OAuth (`?code=`) dan tautan email recovery
+(`?token_hash=&type=recovery`). Jika template email Supabase dikustomisasi,
+arahkan tautan recovery ke:
+
+```
+{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&audience=users&next=/reset-sandi%3Faudience%3Dusers
+```
+
+Akun pembaca bisa dibuat sendiri lewat `/users/daftar` atau oleh admin dari
+`/admin/users` (email + kata sandi). Email tanpa metadata row akan ditolak saat
+login. Skrip admin:
 
 ```bash
 npm run user:admin -- nama@email.com "Nama Lengkap" "kata-sandi-awal"

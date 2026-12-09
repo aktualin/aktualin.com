@@ -10,7 +10,7 @@ import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/config";
 // authorization decision (role, deactivation) still happens per request in
 // src/lib/auth/dal.ts.
 
-const PUBLIC_PATHS = new Set(["/admin/login", "/users/signin"]);
+const PUBLIC_PATHS = new Set(["/admin/login", "/users/signin", "/users/daftar"]);
 
 function signInPath(pathname: string) {
   return pathname.startsWith("/users") ? "/users/signin" : "/admin/login";

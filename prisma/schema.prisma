@@ -163,6 +163,11 @@ model User {
   role        UserRole  @default(WRITER)
   isActive    Boolean   @default(true)
   lastLoginAt DateTime?
+  // Reader notification preference (only meaningful for CUSTOMER accounts).
+  // Automatically enabled on registration; the reader can opt out at any time.
+  notifyNewArticles   Boolean   @default(true)
+  notifyToken         String?   @unique
+  lastArticleDigestAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -302,6 +307,7 @@ model Article {
   @@index([categoryId, publishedAt])
   @@index([authorId])
   @@index([format, status, publishedAt])
+  @@index([originalUrl])
 }
 
 model ArticleRevision {
@@ -851,4 +857,71 @@ model NewsletterDelivery {
   @@unique([campaignId, subscriberId])
   @@index([campaignId, status])
   @@index([subscriberId])
+}
+
+// Audit trail for the daily "new articles" digest sent to reader (CUSTOMER) accounts.
+model ReaderDigestRun {
+  id             String    @id @default(cuid())
+  status         String    @default("RUNNING") // RUNNING | COMPLETED | SKIPPED | FAILED
+  windowStart    DateTime
+  windowEnd      DateTime
+  articleCount   Int       @default(0)
+  recipientCount Int       @default(0)
+  sentCount      Int       @default(0)
+  failedCount    Int       @default(0)
+  error          String?
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  @@index([startedAt])
+}
+
+// ───────────────────────────── Daily scrape / SerpAPI ───────────────────────
+enum ScrapeSourceKind {
+  PAGE
+  SERPAPI
+}
+
+model ScrapeSource {
+  id              String           @id @default(cuid())
+  name            String
+  kind            ScrapeSourceKind @default(SERPAPI)
+  // PAGE: URL (or listing URL). SERPAPI: search query.
+  target          String
+  categorySlug    String           @default("viral")
+  // Optional CSS selectors (PAGE only).
+  linkSelector    String?
+  contentSelector String?
+  maxItems        Int              @default(5)
+  // false = excerpt + source link (safe). true = full extracted text.
+  allowFullText   Boolean          @default(false)
+  isActive        Boolean          @default(true)
+  lastRunAt       DateTime?
+  lastError       String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  runs ScrapeRun[]
+
+  @@index([isActive, kind])
+}
+
+model ScrapeRun {
+  id         String        @id @default(cuid())
+  sourceId   String?
+  trigger    String        @default("CRON") // CRON | MANUAL
+  status     String        @default("RUNNING") // RUNNING | SUCCESS | PARTIAL | FAILED
+  startedAt  DateTime      @default(now())
+  finishedAt DateTime?
+  found      Int           @default(0)
+  imported   Int           @default(0)
+  published  Int           @default(0)
+  failed     Int           @default(0)
+  error      String?
+  items      Json          @default("[]")
+
+  source ScrapeSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@index([startedAt])
+  @@index([sourceId, startedAt])
 }

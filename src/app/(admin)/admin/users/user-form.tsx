@@ -18,6 +18,7 @@ export interface UserValues {
   role: "ADMIN" | "WRITER" | "REVIEWER" | "CUSTOMER";
   avatarId: string | null;
   isActive: boolean;
+  notifyNewArticles: boolean;
 }
 
 const initial: UserFormState = { error: null };
@@ -116,9 +117,18 @@ export function UserForm({
       <CheckboxField
         name="isActive"
         label="Akun aktif"
-        description="Hanya akun aktif yang bisa masuk ke panel."
+        description="Hanya akun aktif yang bisa masuk."
         defaultChecked={values.isActive}
       />
+
+      {values.role === "CUSTOMER" && (
+        <CheckboxField
+          name="notifyNewArticles"
+          label="Terima notifikasi artikel baru"
+          description="Kirim ringkasan artikel baru ke email pembaca ini (digest harian)."
+          defaultChecked={values.notifyNewArticles}
+        />
+      )}
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-brand">

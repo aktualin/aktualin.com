@@ -18,6 +18,7 @@ import {
   Mail,
   Rss,
   TrendingUp,
+  Globe,
 } from "lucide-react";
 import {
   Breadcrumb,
@@ -61,6 +62,7 @@ const GROUPS: SidebarNavGroup[] = [
       },
       { url: "/admin/media", title: "Media", icon: <ImageIcon /> },
       { url: "/admin/kandidat", title: "Kandidat Berita", icon: <Rss />, adminOnly: true },
+      { url: "/admin/scrape", title: "Scrape Harian", icon: <Globe />, adminOnly: true },
     ],
   },
   {

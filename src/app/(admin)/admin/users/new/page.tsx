@@ -30,6 +30,7 @@ export default async function NewUserPage() {
             role: "WRITER",
             avatarId: null,
             isActive: true,
+            notifyNewArticles: true,
           }}
           images={images.map((i) => ({ id: i.id, label: i.alt?.trim() ? `${i.alt} · ${i.handle}` : i.handle }))}
         />

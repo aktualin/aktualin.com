@@ -201,6 +201,11 @@ export function SiteHeader({
                         </Link>
                       </li>
                     ))}
+                    <li className="border-t border-line pt-2">
+                      <Link href="/users" className="block py-3 text-sm font-bold">
+                        Akun saya
+                      </Link>
+                    </li>
                   </ul>
                 </div>
               </SheetContent>
@@ -235,6 +240,16 @@ export function SiteHeader({
                 <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </button>
+            <Link
+              href="/users"
+              aria-label="Akun"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface-muted"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path d="M20 21a8 8 0 0 0-16 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </Link>
           </div>
         </div>
       </div>

@@ -83,6 +83,8 @@ export async function saveUserAction(
     return { error: "Ini satu-satunya admin aktif — peran dan statusnya harus tetap." };
   }
 
+  const notifyNewArticles = formData.get("notifyNewArticles") === "on";
+
   const base = {
     name: input.name,
     email,
@@ -90,6 +92,8 @@ export async function saveUserAction(
     bio: input.bio || null,
     role: input.role,
     isActive,
+    // Only meaningful for CUSTOMER; keep it true by default for readers.
+    notifyNewArticles: input.role === "CUSTOMER" ? notifyNewArticles : false,
     avatar: input.avatarId
       ? { connect: { id: input.avatarId } }
       : input.id
